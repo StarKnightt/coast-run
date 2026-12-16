@@ -95,7 +95,7 @@ fn lampLight(wp: vec3f) -> vec3f {
   if (t.x < -2.0 || t.x > TUNLEN + 2.0 || abs(t.y) > 6.5 || t.z < -2.0 || t.z > 8.5) { return vec3f(0.0); }
   let c = (fract(t.x / LAMPS) - 0.5) * LAMPS;
   let h = ${f(TUNNEL.crown - 0.5)} - t.z;
-  return vec3f(1.0, 0.62, 0.29) * 15.0 / (6.0 + c * c + h * h + t.y * t.y);
+  return vec3f(1.0, 0.72, 0.43) * 15.0 / (6.0 + c * c + h * h + t.y * t.y);
 }
 // the same lamps seen in something polished: where this mirrored ray meets the roof
 fn lampMirror(wp: vec3f, R: vec3f) -> vec3f {

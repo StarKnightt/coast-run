@@ -62,23 +62,47 @@ Frame times only count when no game is running on this PC. Check with `nvidia-sm
 
 | # | Severity | Fault | What was done |
 |---|---|---|---|
-| 1 | major | Paint turns to dark red chrome in shade | open |
-| 2 | major | Car side lumpy, door line and handle look drawn on, skirt floats | open |
-| 3 | major | Stone walls read as planks or brick: dark even joints | open |
-| 4 | major | Cliff a smooth slab with inked cracks | open |
-| 5 | major | Last 7 s held, no slide smoke, no lighthouse at the end, sail behind windscreen | open |
-| 6 | major | People: black bar across the eyes, driver a bare head | open |
-| 7 | major | Wheels: caliper smears, hub a tan disc, no tread, stance too high | open |
-| 8 | major | Passing van has a razor edge while blurred, blank side | open |
-| 9 | major | Road looks wet toward the sun | open |
-| 10 | major | Tunnel too dark for 1.5 s, no lamp streaks on the car | open |
-| 11 | major | Slopes by the road like felt, acid bushes | open |
-| 12 | major | Streets empty: black shop openings, no scooters, goods, walkers | open |
-| 13 | minor | Boats: orange cubes on posts | open |
-| 14 | minor | Dotted edges on posts and car outline | open |
-| 15 | minor | Plate lettering, white dot in the grille, flat fins | open |
+| 1 | major | Paint turns to dark red chrome in shade | pigment lit by the whole sky, deeper red (the real cause was found in round 3) |
+| 2 | major | Car side lumpy, door line and handle look drawn on, skirt floats | flank, door cut, handle and sills remodelled in Blender |
+| 3 | major | Stone walls read as planks or brick: dark even joints | walls rewritten as rubble: uneven stones, pale joints |
+| 4 | major | Cliff a smooth slab with inked cracks | bedded, blocky rock with ledges; cracks much fainter; shrubs in the face |
+| 5 | major | Last 7 s held, no slide smoke, no lighthouse at the end, sail behind windscreen | new ending: slides toward the lens past the lighthouse with smoke and tyre marks, then swings round to the sun |
+| 6 | major | People: black bar across the eyes, driver a bare head | black bar gone (doubled the rings where colour changes), real heads, hair, clothes, poses; driver wears a helmet |
+| 7 | major | Wheels: caliper smears, hub a tan disc, no tread, stance too high | dark hub, tread, lower stance, calliper stays put |
+| 8 | major | Passing van has a razor edge while blurred, blank side | the van blurs past its own outline, has lettering, duller paint |
+| 9 | major | Road looks wet toward the sun | rougher at low angles, reflection held back |
+| 10 | major | Tunnel too dark for 1.5 s, no lamp streaks on the car | lamps every 8 m, seen in paint and glass, exposure opens before the mouth |
+| 11 | major | Slopes by the road like felt, acid bushes | dry grass, 9,000 verge shrubs, olive and grey-green leaves |
+| 12 | major | Streets empty: black shop openings, no scooters, goods, walkers | lit shops with goods, crates of fruit, parked scooters, walkers |
+| 13 | minor | Boats: orange cubes on posts | small faded floats, thin sagging stays |
+| 14 | minor | Dotted edges on posts and car outline | more blur samples; finished in round 3 |
+| 15 | minor | Plate lettering, white dot in the grille, flat fins | new plate lettering, grille and fins |
 
 Leave alone: grade, hazy ridges, sun glow, 06-gate, house fronts, car in direct sun, tail lamps, glass, road blur.
+
+### Round 3, the last: "a very good racing game, not a filmed commercial"
+
+The critic's pictures were taken before the fixes in the right-hand column. No critic has seen those fixes.
+
+| # | Severity | Fault | What was done |
+|---|---|---|---|
+| 1 | major | Paint like crumpled foil | cause found: the mirror cube never had its blurred copies, so every soft look into it came back razor sharp. Fixed in `src/car/probe.js` |
+| 2 | major | Red has no green or blue in it, glows in shade | lifted pigment, less light added in shade |
+| 3 | major | 9 s of chase camera | street re-shot: the drone dives over the roof, leads from the front, drops back along the flank. About 3.5 s from behind are left round the tunnel |
+| 4 | major | Car looks parked in the square | camera now turns with the street, so the square streaks past |
+| 5 | major | Sills and diffuser like stuck-on boards | both grown out of the body in Blender |
+| 6 | major | Sharp tyre lettering on blurred wheels, mirror shards in the rims, a real model name | lettering fades into a ring, satin rims, name changed to one I made up |
+| 7 | major | Woven grid in the asphalt | grain from layers at different sizes and angles |
+| 8 | major | Harbour water brown | teal water, the town lies in it in broken streaks |
+| 9 | major | Road into town floats on slabs | stone wall under the paving, parapet on top |
+| 10 | major | Rock looks painted on | lines nearly gone, blocks shown by light. Still the weakest surface up close |
+| 11 | major | People like mannequins | blurred with the square now; still stiff if you stop and look |
+| 12 | minor | Leaves too vivid | a third less colour |
+| 13 | minor | Lamps flat | not done |
+| 14 | minor | Smoke one smooth cloud, no marks at the stop | ragged smoke, joined marks in the last shot |
+| 15 | minor | Dotted edges, stray shadows | one bright pixel no longer decides a smear; the door line under the mirror still has a small jog |
+
+Leave alone: light and sky, the town across the water, old plaster and roofs, stance, the van wipe, road-level blur.
 
 ## Log
 
@@ -91,7 +115,8 @@ Leave alone: grade, hazy ridges, sun glow, 06-gate, house fronts, car in direct 
 
 ## Next step
 
-1. With no game running: `node tools/critic-set.mjs 2`, critic round 2, fix, round 3 if needed (3 at most).
-2. Frame times of film and drive at 1920x1080, `audio-check`, `ui-check`, `world-check`.
-3. New `src/ui/poster.jpg` from the opening frame (it still shows the whale).
-4. RENDER-READY.md, commit, then wait for GO.txt.
+1. Everything is built and checked. `RENDER-READY.md` is written. **Waiting for `F:\coast-run\GO.txt`, looked for every 60 s.**
+2. After GO, with no game running: `node tools/record.mjs` -> `media/coast-run-film-x.mp4` (about 40 minutes; a cut-off run carries on
+   from the last finished 10 s). Check H.264 High, yuv420p, about 40 Mbps, AAC 48 kHz 256k, faststart.
+3. Then 4-5 stills in `media/stills/`, `media/og.png`, README in the style of F:\sky-whale\README.md, `.github/workflows/pages.yml`,
+   `node tools/publish-build.mjs` for the root `index.html`, DONE.md, commit locally, stop. Never push.

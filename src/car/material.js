@@ -156,7 +156,7 @@ fn carShade(wp: vec3f, lp: vec3f, nrm: vec3f, fx: vec4f, cam: vec3f, paint: vec3
   var diffuse = alb * (1.0 - metal);
   var out = diffuse * (direct + amb);
   // paint in the shade is still paint: pigment lit by the whole sky, not a dark mirror
-  if (kind == 0) { out = diffuse * (direct * 0.74 + amb * 1.0); }
+  if (kind == 0) { out = diffuse * (direct * 0.74 + amb * 1.18); }
   let R = reflect(-V, n);
   // the layer under the lacquer
   let Fb = F0 + (1.0 - F0) * pow(1.0 - VoH, 5.0);
