@@ -13,5 +13,4 @@ run-build.ps1
 GO.txt
 # the film itself is too big for GitHub
 media/coast-run-film-x.mp4
-media/coast-run-film-master.mp4
 __pycache__/

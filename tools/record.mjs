@@ -1,9 +1,7 @@
 // Renders the film frame by frame on the GPU, encodes it with NVENC and lays the page's own soundtrack under it.
-//   node tools/record.mjs                        the whole film -> media/coast-run-film.mp4, -x.mp4 and -master.mp4
+//   node tools/record.mjs                        the whole film -> media/coast-run-film-x.mp4
 //   node tools/record.mjs --from 10 --to 13      a short test -> .record/test.mp4
 //   node tools/record.mjs --stills 0.45,11.2     stills through the same pipeline -> .record/still-*.png
-//   node tools/record.mjs --ride                 the ride on the whale's back -> media/coast-run-ride-x.mp4
-//                                                (--from/--to and --stills work with it too, under .record/ride/)
 //   options: --samples 4  --scale 2  --nobuild  --fresh
 // Frames are drawn at --scale times 1920x1080. ffmpeg shrinks them with lanczos and then sharpens: the page's own
 // sharpening works one drawn pixel wide, which is too fine to survive the shrink.
@@ -32,8 +30,7 @@ const shrink = `scale=${W}:${H}:flags=lanczos+accurate_rnd+full_chroma_int+full_
 const sharpen = 'unsharp=3:3:0.9:3:3:0'; // brightness only, so edges get crisper without colour fringes
 const stills = opt('stills') ? String(opt('stills')).split(',').map(Number) : null;
 const isTest = opt('from') !== undefined || opt('to') !== undefined;
-const ride = !!opt('ride', false);
-const work = path.resolve(ride ? '.record/ride' : '.record');
+const work = path.resolve('.record');
 fs.mkdirSync(work, { recursive: true });
 fs.mkdirSync('media', { recursive: true });
 try { os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL); } catch {}
@@ -70,7 +67,7 @@ const base = await serve(path.resolve('dist'), { '/frame': receive });
 const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
 const errors = watchPage(page);
-await page.goto(`${base}/?hud=0&q=film&t=0${ride ? '&clip=ride' : ''}`);
+await page.goto(`${base}/?hud=0&q=film&t=0`);
 await assertGPU(page);
 await page.waitForFunction(() => window.__cr?.ready || window.__crError, null, { timeout: 600000 });
 const failed = await page.evaluate(() => window.__crError);
@@ -147,7 +144,7 @@ if (isTest) {
   const video = path.join(work, 'test-video.mp4');
   await renderRange(Math.round(from * FPS), Math.round(to * FPS), video);
   const wav = await soundtrack();
-  run(['-i', video, '-ss', String(from), '-t', String(to - from), '-i', wav, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-shortest', path.join(work, 'test.mp4')]);
+  run(['-i', video, '-ss', String(from), '-t', String(to - from), '-i', wav, '-c:v', 'copy', '-c:a', 'aac', '-b:a', '256k', '-shortest', path.join(work, 'test.mp4')]);
   console.log('saved', path.relative('.', path.join(work, 'test.mp4')));
   await bye(0);
 }
@@ -176,25 +173,12 @@ fs.writeFileSync(list, files.map((f) => `file '${f.replaceAll('\\', '/')}'`).joi
 const joined = path.join(work, 'joined.mp4');
 run(['-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', joined]);
 const wav = await soundtrack();
-const audio = ['-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart'];
 // the copy for posting to X, which re-encodes whatever it is given, so it gets plenty of bits to start from. Held to
 // a bitrate: asking for a quality level (-cq 17) ran to 51 Mbps, past X's 512 MB upload limit.
 run(['-hwaccel', 'cuda', '-i', joined, '-i', wav, '-vf', tag, '-c:v', 'h264_nvenc', '-preset', 'p7', '-tune', 'hq', '-profile:v', 'high',
   '-rc', 'vbr', '-multipass', 'fullres', '-b:v', '40M', '-maxrate', '58M', '-bufsize', '110M', '-spatial-aq', '1', '-temporal-aq', '1',
   '-pix_fmt', 'yuv420p', ...bt709,
-  '-c:a', 'aac', '-b:a', '256k', '-shortest', '-movflags', '+faststart', ride ? 'media/coast-run-ride-x.mp4' : 'media/coast-run-film-x.mp4']);
+  '-c:a', 'aac', '-ar', '48000', '-b:a', '256k', '-shortest', '-movflags', '+faststart', 'media/coast-run-film-x.mp4']);
 const mb = (f) => (fs.statSync(f).size / 1048576).toFixed(1);
-if (ride) {
-  console.log(`[record] done in ${((Date.now() - began) / 60000).toFixed(1)} min\nmedia/coast-run-ride-x.mp4 ${mb('media/coast-run-ride-x.mp4')} MB`);
-  await bye(0);
-}
-// the full-quality master stays on this machine; the copy in the repo is sized to fit under GitHub's 100 MB
-run(['-i', joined, '-i', wav, '-c:v', 'copy', ...audio, 'media/coast-run-film-master.mp4']);
-const kbps = Math.floor((88 * 8192) / length) - 200;
-run(['-hwaccel', 'cuda', '-i', joined, '-i', wav, '-vf', tag, '-c:v', 'h264_nvenc', '-preset', 'p7', '-tune', 'hq', '-profile:v', 'high', '-rc', 'vbr', '-multipass', 'fullres',
-  '-b:v', `${kbps}k`, '-maxrate', `${Math.round(kbps * 1.7)}k`, '-bufsize', `${kbps * 3}k`, '-spatial-aq', '1', '-temporal-aq', '1',
-  '-rc-lookahead', '32', '-bf', '3', '-pix_fmt', 'yuv420p', ...bt709,
-  ...audio, 'media/coast-run-film.mp4']);
-console.log(`[record] done in ${((Date.now() - began) / 60000).toFixed(1)} min`);
-console.log(`media/coast-run-film.mp4 ${mb('media/coast-run-film.mp4')} MB, x ${mb('media/coast-run-film-x.mp4')} MB, master ${mb('media/coast-run-film-master.mp4')} MB`);
+console.log(`[record] done in ${((Date.now() - began) / 60000).toFixed(1)} min\nmedia/coast-run-film-x.mp4 ${mb('media/coast-run-film-x.mp4')} MB`);
 await bye(0);

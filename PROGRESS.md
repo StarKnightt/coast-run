@@ -14,15 +14,61 @@ Start on the headland (x 1690) -> cliff road -> bay -> tunnel (s 1261-1360) -> t
 square, second street, lane -> quay (s 2091) -> breakwater -> round mole with the lighthouse (s 2425). `src/road/path.js` is
 the one source for all of it. `node tools/map.mjs` draws it from above.
 
-## Film (45 s, two hard cuts at 3.1 and 15.5)
+## Where things are
 
-`src/car/run.js` drives the car, `src/film/camera.js` flies the camera, `src/film/shots.js` names the moments.
+- Road: `src/road/`. Car: `tools/blender/car.py` -> `pack.mjs` -> `src/car/car.glb`, material and glass in `src/car/material.js`,
+  what it mirrors in `src/car/probe.js`. Others on the road: `tools/blender/traffic.py`, `src/car/traffic.js`, `src/car/cast.js`.
+- Film (45 s, three hard cuts at 3.1, 15.5 and 24.2): `src/car/run.js` drives, `src/film/camera.js` flies the camera,
+  `src/film/shots.js` names the moments, `src/film/exposure.js` sets the brightness.
+- Driving: `src/drive/`. Sound: `src/audio/engine.js`, `soundscape.js`, `score.js`.
+- Rebuild the car: `blender --background --factory-startup --python tools/blender/car.py -- raw.glb`, then
+  `node tools/blender/pack.mjs raw.glb src/car/car.glb`.
+
+## Checks
+
+| Command | What it tells |
+| --- | --- |
+| `node tools/shot.mjs --t 5.6 --bench --size 1920x1080` | stills and frame time of the film |
+| `node tools/drive-check.mjs` | drives the whole road, frame times and resets |
+| `node tools/ui-check.mjs` | page on desktop and two phones: film, pedals, cameras, reset |
+| `node tools/road-clear.mjs` | anything standing over the asphalt |
+| `node tools/audio-check.mjs` | loudness and a spectrogram of the film's sound |
+| `node tools/critic-set.mjs N` | the picture set a critic judges |
+
+Frame times only count when no game is running on this PC. Check with `nvidia-smi pmon -c 1` first.
+
+## Critic rounds (a separate agent, never me)
+
+### Round 1: "a very good racing game, not a real commercial"
+
+| # | Worst first | What was done |
+| --- | --- | --- |
+| 1 | Tyres not drawn (faces turned inward), daylight through the wheel arch | turned out, arch liner closed |
+| 2 | Exhaust shimmer bends the car itself | only bends what lies well beyond the tail, a third of the strength, gone when stopped |
+| 3 | Town too dark | metering opened, warm bounce between house fronts, fill light in deep shade |
+| 4 | Two thirds of the film looks at the car's back | passes low beside the car in the square, flies alongside on the breakwater, arcs round it at the end |
+| 5 | Sunlit paint a flat clipped orange-red | deeper pigment, less flake, tone curve no longer clips pure red |
+| 6 | Shaded flanks like marbled chrome | calmer door sculpting, reflection distance read from a soft copy |
+| 7 | Windows opaque black | real cabin with seats, dash, wheel and driver behind see-through glass |
+| 8 | Street props and people primitive | new chairs, tables with cups and bottles, trees, rider; dark contact under traffic |
+| 9 | Same quilted stone on every wall | coursed rubble, uneven rows, mortar, single dressed stones for trims and copings |
+| 10 | Motion blur breaks at outlines | near things smear past their own outline; tighter car mask |
+| 11 | Rock and cracks like contour lines | half-float noise, branching cracks; the rings came from a block size that varied with noise |
+| 12 | Vegetation too lime | darker olive |
+| 13 | Thin car detail | door handle, bumper seam, brighter tips, white plate |
+| 14 | Harbour lamps are cubes on sticks | modelled lanterns |
 
 ## Log
 
-- World copied from sky-whale; whale, ride mode and near clouds removed. Road, walls, tunnel, finer ground beside the road,
-  second shadow map for the coast, town cleared for the road, breakwater widened, round mole. First pictures OK.
+- World copied from sky-whale; whale, ride mode and near clouds removed. Road, walls, tunnel, second shadow map, town cleared.
+- Car and traffic modelled in Blender, live reflections, film drive, driving, dashboard, sound.
+- Road scan (`road-clear`) found the fountain, two villas and quay stones standing on the asphalt: moved.
+- Phones: three.js gives Android no comparison samplers, so every shadow shader failed there. Fixed in `src/sky/lib.js`.
+  F:\sky-whale has the same fault and was not touched.
 
 ## Next step
 
-Car in Blender: `tools/blender/car.py` -> `tools/blender/pack.mjs` -> `src/car/car.glb`, then its material and reflections.
+1. With no game running: `node tools/critic-set.mjs 2`, critic round 2, fix, round 3 if needed (3 at most).
+2. Frame times of film and drive at 1920x1080, `audio-check`, `ui-check`, `world-check`.
+3. New `src/ui/poster.jpg` from the opening frame (it still shows the whale).
+4. RENDER-READY.md, commit, then wait for GO.txt.
