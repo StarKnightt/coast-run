@@ -6,7 +6,7 @@ import { rng, clamp } from '../core/math.js';
 import { roadAt, surface, offRoad, AT, ROAD_LENGTH } from '../road/path.js';
 import { stand } from './run.js';
 import { loadModel } from './car.js';
-import { carMaterial } from './material.js';
+import { carMaterial, contactMaterial } from './material.js';
 import { CAST } from './cast.js';
 import file from './traffic.glb?url';
 
@@ -25,11 +25,13 @@ export class Traffic {
       const body = new THREE.Mesh(geo[c.kind], mat), wheels = shape.wheels.map(([x, z]) => { const w = new THREE.Mesh(geo[`${c.kind}_wheel`], mat); w.position.set(x, shape.r, z); w.rotation.order = 'YXZ'; w.userData.side = z > 0; return w; });
       group.add(body, ...wheels);
       if (c.kind === 'scooter') group.add(new THREE.Mesh(geo.rider, mat));
+      const shade = new THREE.Mesh(new THREE.PlaneGeometry(shape.long * 2 + 0.7, shape.wide * 2 + 0.7).rotateX(-Math.PI / 2).translate(0, 0.02, 0), contactMaterial(shape.long * 2 + 0.7, shape.wide * 2 + 0.7));
+      group.add(shade);
       group.matrixAutoUpdate = false;
       this.group.add(group);
       return { ...c, shape, group, wheels, near, s: 150 + i * 190, u: 1.75, speed: c.v, matrix: group.matrix, pos: new THREE.Vector3(), gone: 0, knock: 0 };
     });
-    this.casters = this.list.flatMap((v) => v.group.children);
+    this.casters = this.list.flatMap((v) => v.group.children.filter((m) => !m.material.transparent));
     this.parked = this.park(geo, deps, probe);
     return this;
   }

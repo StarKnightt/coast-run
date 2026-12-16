@@ -35,7 +35,13 @@ function gridGeometry() {
   for (const z of zs) for (const x of xs) {
     let y = groundHeight(x, z);
     const n = y > 4 ? nearest(x, z) : null;
-    if (n && n.d < 24 && fine(n.s)) y -= 1.6 * (1 - smoothstep(STRIP - 3.5, STRIP - 0.5, Math.abs(n.u) - roadAt(n.s).hw));
+    const duck = n && n.d < 24 && fine(n.s) ? 1 - smoothstep(STRIP - 3.5, STRIP - 0.5, Math.abs(n.u) - roadAt(n.s).hw) : 0;
+    if (duck > 0) {
+      // on a steep cutting going down is not enough, it has to end up behind the face: take the lowest ground round about
+      let low = y;
+      for (let k = 0; k < 8; k++) low = Math.min(low, groundHeight(x + Math.cos(k * 0.785) * 2.6, z + Math.sin(k * 0.785) * 2.6));
+      y = lerp(y, low - 1.4, duck);
+    }
     pos[o++] = x;
     pos[o++] = y;
     pos[o++] = z;
@@ -190,7 +196,7 @@ fn groundShade(wp: vec3f, nrm: vec3f, info: vec2f, cam: vec3f, hmap: texture_2d<
   let high = max(smoothstep(330.0, 800.0, d), smoothstep(90.0, 170.0, wp.y));
   // bare only where it is too steep to grow, broken up so that it comes in crags and never as a band
   let lean = n.y + (k1.r - 0.5) * 0.7 + (fr.r - 0.5) * 0.3 + (a.r - 0.5) * 0.5 + (far1.r - 0.46) * 1.2;
-  var steep = smoothstep(mix(0.72, 0.5, high), mix(0.52, 0.24, high), lean) * smoothstep(0.1, 0.5, wild);
+  var steep = smoothstep(mix(0.72, 0.5, high), mix(0.52, 0.24, high), lean) * max(smoothstep(0.1, 0.5, wild), smoothstep(0.86, 0.72, n.y));
   // blocks split along joints, read straight out of a solid, so no face of the mountain is ever stretched
   let cell = vec3f(1.0, 1.7, 1.0);
   let eps = max(0.8, pix * 1.3);
@@ -210,20 +216,29 @@ fn groundShade(wp: vec3f, nrm: vec3f, info: vec2f, cam: vec3f, hmap: texture_2d<
     // the face is split into blocks, big ones and within them small ones: each leans its own way and has its own grey,
     // with an open joint between it and the next
     if (pix < 0.8 && steep > 0.05) {
-      let q1 = tilt + (rough3 * 0.9 + vec3f(b.r - 0.5, b.a - 0.5, b.g - 0.5) * 2.0);
-      let b1 = blocks(q1 / (vec3f(7.5, 3.6, 7.5) * mix(0.8, 1.5, smoothstep(0.35, 0.65, a.r))));
-      let w1 = max(0.035, pix * 0.2);
-      let k1c = (1.0 - smoothstep(0.22, 0.8, pix)) * mix(1.0, 0.45, smoothstep(0.3, 0.7, b.a));
+      // bent only gently: joints in rock run nearly straight, and a strong bend curls them into rings
+      let q1 = tilt + rough3 * 0.1 + vec3f(far1.r - 0.5, far1.a - 0.5, far1.g - 0.4) * 5.0;
+      let b1 = blocks(q1 / vec3f(7.2, 3.4, 7.2));
+      let w1 = max(0.006 + 0.016 * smoothstep(0.4, 0.6, b.r), pix * 0.2);
+      let k1c = (1.0 - smoothstep(0.22, 0.8, pix)) * mix(1.0, 0.3, smoothstep(0.4, 0.6, b.a));
       crack = (1.0 - smoothstep(w1 * 0.4, w1 * 1.7, b1.w)) * k1c;
       facet = b1.xyz * 1.15 * k1c;
       tone = 1.0 + (fract(b1.x * 7.3 + b1.z * 3.1) - 0.5) * 0.5 * k1c;
       if (pix < 0.34) {
-        let b2 = blocks((q1 + rough3 * 0.5) / vec3f(2.6, 1.5, 2.6) + 31.0);
-        let w2 = max(0.05, pix * 0.55);
+        let b2 = blocks((q1 + rough3 * 0.06) / vec3f(2.2, 1.1, 2.2) + 31.0);
+        let w2 = max(0.008 + 0.03 * smoothstep(0.4, 0.62, b.a), pix * 0.55);
         let k2c = 1.0 - smoothstep(0.14, 0.34, pix);
         crack = max(crack, (1.0 - smoothstep(w2 * 0.4, w2 * 1.6, b2.w)) * 0.7 * k2c);
         facet += b2.xyz * 0.7 * k2c;
         tone *= 1.0 + (fract(b2.y * 5.7 + b2.z * 9.1) - 0.5) * 0.36 * k2c;
+        if (pix < 0.09) {
+          // close by, the blocks themselves are chipped
+          let b3 = blocks((q1 + rough3 * 0.03) / vec3f(0.62, 0.34, 0.62) + 77.0);
+          let k3c = 1.0 - smoothstep(0.03, 0.09, pix);
+          facet += b3.xyz * 0.55 * k3c;
+          crack = max(crack, (1.0 - smoothstep(0.01, 0.05, b3.w)) * 0.35 * k3c * smoothstep(0.4, 0.6, c.r));
+          tone *= 1.0 + (fract(b3.x * 9.7 + b3.z * 4.3) - 0.5) * 0.22 * k3c;
+        }
       }
       // it ends at a joint, not in a blur
       steep = mix(steep, smoothstep(0.32, 0.52, steep + (tone - 1.0) * 0.5), k1c);
@@ -236,8 +251,8 @@ fn groundShade(wp: vec3f, nrm: vec3f, info: vec2f, cam: vec3f, hmap: texture_2d<
   rock = mix(rock, vec3f(0.17, 0.12, 0.078), smoothstep(0.52, 0.7, k1.a * 0.6 + fr.g * 0.4) * 0.4);
   rock *= (1.0 - joint * 0.45) * (0.8 + 0.4 * c.a) * tone * (1.0 - crack * 0.72);
   // laid down in beds that run straight and slanting across the whole face, some harder and paler than others
-  let lie = tilt.y + (k1.r - 0.5) * 3.0;
-  let beds = smoothstep(0.36, 0.6, textureSample(nz, sr, vec2f(lie * 0.034, 0.31)).r);
+  let lie = tilt.y + (far1.r - 0.5) * 6.0;
+  let beds = smoothstep(0.36, 0.6, textureSampleLevel(nz, sr, vec2f(lie * 0.034, 0.31), 2.5).r);
   rock *= mix(0.62, 1.3, mix(0.5, beds, smoothstep(0.35, 0.6, k1.b * 0.4 + a.r * 0.6)));
   // scrub hangs on wherever there is a ledge
   let hold = smoothstep(0.5, 0.6, k1.g * 0.3 + fr.r * 0.3 + (n.y + slope3.y * 6.0) * 0.4);

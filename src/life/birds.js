@@ -194,6 +194,8 @@ export function buildBirds(working) {
     mesh,
     /** Something loud has come near: up they all go. */
     startle(t) { if (t - startled > ALOFT || t < startled) startled = t; },
+    /** In the film it is always the same moment, so any frame can be drawn alone. */
+    film(t, at) { startled = t >= at ? at : -1e3; },
     update(t) {
       birds.forEach((b, i) => {
         b.path(t, p0);

@@ -1,7 +1,7 @@
 // One material for everything on wheels: a number at each corner says what it is made of (see MAT in tools/blender/lib.py).
 // Paint is three layers: pigment, fine metal flake, and a hard clear coat that mirrors the cube round the car.
 import * as THREE from 'three/webgpu';
-import { wgslFn, texture, sampler, attribute, positionWorld, normalWorld, positionLocal, uniform } from 'three/tsl';
+import { wgslFn, texture, sampler, attribute, positionWorld, normalWorld, positionLocal, uniform, uv } from 'three/tsl';
 import { U } from '../core/uniforms.js';
 import { skyLib, shadowLib, tunnelLib, lightInputs, LIGHT_PARAMS } from '../sky/lib.js';
 
@@ -18,7 +18,8 @@ fn mirrored(cube: texture_cube<f32>, s: sampler, wp: vec3f, R: vec3f, lod: f32, 
   var stood = array<vec3f, 6>(p0, p1, p2, p3, p4, p5);
   var d = R;
   for (var i = 0; i < 2; i++) {
-    let a = textureSampleLevel(cube, s, vec3f(-d.x, d.yz), max(lod, 1.0)).a;
+    // a soft idea of the distance: read sharply, every jump in it tears the reflection
+    let a = textureSampleLevel(cube, s, vec3f(-d.x, d.yz), max(lod, 3.2)).a;
     let far = clamp(exp(clamp(a, 2.0, 10.0) - 2.0), 1.2, 3000.0);
     d = normalize(wp + R * far - stood[sideOf(d)]);
   }
@@ -66,11 +67,15 @@ fn carShade(wp: vec3f, lp: vec3f, nrm: vec3f, fx: vec4f, cam: vec3f, paint: vec3
     case 10: { alb = vec3f(0.20, 0.20, 0.205); rough = 0.26; metal = 1.0; coat = 0.6; }
     case 11: { alb = vec3f(0.62, 0.33, 0.012); rough = 0.35; coat = 0.6; }
     case 12: { alb = vec3f(0.002); rough = 1.0; }
-    case 13: { alb = vec3f(0.62, 0.61, 0.57); rough = 0.4; }
+    case 13: { alb = vec3f(0.80, 0.80, 0.76); rough = 0.4; }
     case 14: { alb = vec3f(0.33, 0.31, 0.29); rough = 0.3; metal = 1.0; }
     case 15: { alb = vec3f(0.012, 0.012, 0.018); rough = 0.6; }
     case 16: { alb = vec3f(0.78, 0.77, 0.75); rough = 0.07; metal = 1.0; }
     case 17: { alb = cloth; rough = 0.9; }
+    case 19: { alb = vec3f(0.42, 0.25, 0.17); rough = 0.6; }
+    case 20: { alb = vec3f(0.60, 0.56, 0.46); rough = 0.25; coat = 1.0; }
+    case 21: { alb = vec3f(0.032, 0.029, 0.027); rough = 0.85; }
+    case 22: { alb = vec3f(0.42, 0.46, 0.50); rough = 0.9; }
     default: { alb = vec3f(0.7, 0.2, 0.01); rough = 0.2; coat = 1.0; }
   }
   let close = 1.0 - smoothstep(3.0, 16.0, dist);
@@ -126,7 +131,7 @@ fn carShade(wp: vec3f, lp: vec3f, nrm: vec3f, fx: vec4f, cam: vec3f, paint: vec3
   if (flake > 0.0) {
     // aluminium flake under the pigment: the red deepens away from the light and flares toward it
     let spark = textureSampleLevel(nz, sr, lp.xz * 23.0 + lp.y * 17.0, 0.0).a;
-    base += direct * paint * 1.15 * min(ggx(NoH, 0.42) * smithV(NoV, max(NoL, 0.001), 0.42), 4.0) * (0.8 + 0.5 * spark * close);
+    base += direct * paint * 0.7 * min(ggx(NoH, 0.42) * smithV(NoV, max(NoL, 0.001), 0.42), 4.0) * (0.8 + 0.5 * spark * close);
     base += paint * mirrored(cube, cs, wp, R, 3.6, p0, p1, p2, p3, p4, p5).rgb * 0.42 * ao * near;
     out *= mix(0.72, 1.0, pow(NoV, 0.6));
   }
@@ -141,9 +146,9 @@ fn carShade(wp: vec3f, lp: vec3f, nrm: vec3f, fx: vec4f, cam: vec3f, paint: vec3
     let peel = (textureSample(nz, sr, lp.xz * 5.3 + lp.y * 3.1).rg - 0.5) * 0.010 * close;
     let nc = normalize(n + vec3f(peel.x, 0.0, peel.y));
     let Rc = reflect(-V, nc);
-    let Fc = 0.04 + 0.96 * pow(1.0 - max(dot(nc, V), 0.0), 5.0);
+    let Fc = 0.05 + 0.95 * pow(1.0 - max(dot(nc, V), 0.0), 5.0);
     let hot = min(ggx(max(dot(nc, H), 0.0), 0.085) * smithV(NoV, max(NoL, 0.001), 0.085), 260.0) * (0.04 + 0.96 * pow(1.0 - VoH, 5.0));
-    let sky = mirrored(cube, cs, wp, Rc, 0.0, p0, p1, p2, p3, p4, p5).rgb;
+    let sky = mirrored(cube, cs, wp, Rc, 0.7, p0, p1, p2, p3, p4, p5).rgb;
     out = out * (1.0 - Fc * coat) + (sky * Fc * mix(0.35, 1.0, occl) * mix(0.25, 1.0, near) + direct * hot) * coat;
   }
   out += glow;
@@ -165,6 +170,67 @@ export function carMaterial(deps, probe, { paint = [0.5, 0.48, 0.42], cloth = [0
     nz, sr: sampler(nz), ...lightInputs(deps),
   });
   return m;
+}
+
+const glassShade = wgslFn(/* wgsl */`
+fn glassShade(wp: vec3f, lp: vec3f, nrm: vec3f, cam: vec3f,
+  cube: texture_cube<f32>, cs: sampler, p0: vec3f, p1: vec3f, p2: vec3f, p3: vec3f, p4: vec3f, p5: vec3f, ${LIGHT_PARAMS}) -> vec4f {
+  let V = normalize(cam - wp);
+  var n = normalize(nrm);
+  if (dot(n, V) < 0.0) { n = normalize(n - V * dot(n, V) * 1.02); }
+  let NoV = max(dot(n, V), 0.02);
+  // two faces of a pane and a faint film against the heat: it mirrors more than plain glass
+  let F = min(0.085 + 0.915 * pow(1.0 - NoV, 5.0), 1.0);
+  // clear ahead, darker at the sides, darkest over the engine; a band of shade along the top of the windscreen
+  var through = mix(0.40, 0.62, smoothstep(0.25, 0.5, lp.x - abs(lp.z) * 0.2));
+  through *= mix(1.0, 0.55, smoothstep(-0.35, -0.5, lp.x));
+  through *= mix(1.0, 0.45, smoothstep(0.98, 1.06, lp.y) * step(0.0, lp.x));
+  // a slanting look goes through more of it
+  through = pow(through, 1.0 / max(NoV, 0.35));
+  let sun = sunAt(wp + n * 0.012, 0.8, smat, smap, sh, wmat, wmap, cmat, cmap);
+  let H = normalize(V + SUN);
+  let NoL = max(dot(n, SUN), 0.001);
+  let hot = min(ggx(max(dot(n, H), 0.0), 0.07) * smithV(NoV, NoL, 0.07), 320.0) * NoL * sun * F;
+  let sky = mirrored(cube, cs, wp, reflect(-V, n), 0.6, p0, p1, p2, p3, p4, p5).rgb;
+  return vec4f(sky * F + SUNCOL * hot + vec3f(0.0012, 0.0016, 0.0015), 1.0 - through * (1.0 - F));
+}
+`, [skyLib, shadowLib, carLib]);
+
+/** The windows: what they mirror laid over the cabin behind them. */
+export function glassMaterial(deps, probe) {
+  const m = new THREE.NodeMaterial(), p = (i) => probe.places.element(i);
+  m.fragmentNode = glassShade({
+    wp: positionWorld, lp: positionLocal, nrm: normalWorld, cam: U.camPos,
+    cube: probe.node, cs: sampler(probe.node), p0: p(0), p1: p(1), p2: p(2), p3: p(3), p4: p(4), p5: p(5), ...lightInputs(deps),
+  });
+  return over(m, THREE.OneFactor);
+}
+
+/** Laid over the finished picture without touching its distance channel. */
+function over(m, src) {
+  m.transparent = true;
+  m.depthWrite = false;
+  m.blending = THREE.CustomBlending;
+  m.blendSrc = src;
+  m.blendDst = THREE.OneMinusSrcAlphaFactor;
+  m.blendSrcAlpha = THREE.ZeroFactor;
+  m.blendDstAlpha = THREE.OneFactor;
+  return m;
+}
+
+const softShade = wgslFn(/* wgsl */`
+fn softShade(uv: vec2f, size: vec2f) -> vec4f {
+  // how much of the sky a low body hides from the road just under it
+  let d = (0.5 - abs(uv - 0.5)) * size;
+  let k = smoothstep(0.0, 0.42, d.x) * smoothstep(0.0, 0.42, d.y);
+  return vec4f(0.0, 0.0, 0.0, k * 0.72);
+}
+`);
+/** The dark under anything that stands on the road, so it does not float. */
+export function contactMaterial(long, wide) {
+  const m = new THREE.NodeMaterial();
+  m.fragmentNode = softShade({ uv: uv(), size: uniform(new THREE.Vector2(long, wide)) });
+  return over(m, THREE.SrcAlphaFactor);
 }
 
 const blurShade = wgslFn(/* wgsl */`
@@ -208,13 +274,6 @@ export function armBlur(deps, probe, rim, turn, sweep) {
     wp: positionWorld, lp: positionLocal, nrm: normalWorld, cam: U.camPos, turn, sweep, rim: uniform(rim),
     cube: probe.node, cs: sampler(probe.node), p0: p(0), p1: p(1), p2: p(2), p3: p(3), p4: p(4), p5: p(5), ...lightInputs(deps),
   });
-  m.transparent = true;
-  m.depthWrite = false;
   m.side = THREE.DoubleSide;
-  m.blending = THREE.CustomBlending;
-  m.blendSrc = THREE.SrcAlphaFactor;
-  m.blendDst = THREE.OneMinusSrcAlphaFactor;
-  m.blendSrcAlpha = THREE.ZeroFactor;
-  m.blendDstAlpha = THREE.OneFactor;
-  return m;
+  return over(m, THREE.SrcAlphaFactor);
 }

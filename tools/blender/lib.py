@@ -16,7 +16,7 @@ T0 = time.time()
 say = lambda *a: print(f'[car {time.time() - T0:5.1f}s]', *a, flush=True)
 
 # what each number means to the page's car material (src/car/material.js)
-MAT = dict(paint=0, glass=1, gloss=2, plastic=3, mesh=4, lens=5, head=6, tail=7, metal=8, tyre=9, rim=10, caliper=11, gap=12, plate=13, disc=14, ink=15, chrome=16, cloth=17, amber=18)
+MAT = dict(paint=0, glass=1, gloss=2, plastic=3, mesh=4, lens=5, head=6, tail=7, metal=8, tyre=9, rim=10, caliper=11, gap=12, plate=13, disc=14, ink=15, chrome=16, cloth=17, amber=18, skin=19, helmet=20, trim=21, shirt=22)
 
 clamp = lambda v, a=0.0, b=1.0: np.clip(v, a, b)
 lerp = lambda a, b, t: a + (b - a) * t
@@ -406,6 +406,28 @@ def text(s, size, depth, mat):
     bpy.data.objects.remove(ob)
     return solid(P, Q, mat, 20)
 
+def blob(S, mat, levels=2, n=10):
+    """Closed soft form from rings along x: each (x, y half width, z middle, z half height, how square, y middle)."""
+    V, F = [], []
+    for x, w, z, h, p, *y0 in S:
+        for a in np.linspace(0, 2 * math.pi, n, endpoint=False):
+            c, s = math.cos(a), math.sin(a)
+            V.append((x, (y0[0] if y0 else 0) + w * math.copysign(abs(c) ** p, c), z + h * math.copysign(abs(s) ** p, s)))
+    for i in range(len(S) - 1):
+        for k in range(n): F.append((i * n + k, (i + 1) * n + k, (i + 1) * n + (k + 1) % n, i * n + (k + 1) % n))
+    F += [tuple(range(n))[::-1], tuple((len(S) - 1) * n + k for k in range(n))]
+    sk = Skin(V, F, levels=levels, half=False)
+    for f in sk.bm.faces: f[sk.mat] = MAT[mat]
+    return outward(sk.part(False))
+
+def limb(points, radii, mat): return tube(round_line(points, False, 5), np.interp(np.linspace(0, 1, (len(points) - 1) * 5 + 1), np.linspace(0, 1, len(radii)), radii), mat, 12)
+
+def only(p, keep):
+    """The triangles of a part that `keep(material numbers)` picks."""
+    P, F, N, M = p
+    k = keep(M)
+    return P, F[k], N[k], M[k]
+
 # ---------------------------------------------------------------- into Blender, baked, and out
 def to_object(name, p, at=(0, 0, 0)):
     P, F, N, M = p
@@ -441,6 +463,7 @@ LOOK = {  # preview only: colour, roughness, metal, coat, glow
     'head': ((0.9, 0.9, 0.9), 0.2, 0, 1, 6), 'tail': ((0.6, 0.01, 0.005), 0.2, 0, 1, 3), 'metal': ((0.3, 0.28, 0.26), 0.3, 1, 0, 0), 'tyre': ((0.018, 0.018, 0.018), 0.75, 0, 0, 0),
     'rim': ((0.1, 0.1, 0.105), 0.28, 1, 1, 0), 'caliper': ((0.75, 0.42, 0.02), 0.35, 0, 1, 0), 'gap': ((0.002, 0.002, 0.002), 0.9, 0, 0, 0), 'plate': ((0.75, 0.75, 0.72), 0.4, 0, 0, 0),
     'disc': ((0.23, 0.22, 0.21), 0.35, 1, 0, 0), 'ink': ((0.01, 0.01, 0.015), 0.5, 0, 0, 0), 'chrome': ((0.7, 0.7, 0.7), 0.08, 1, 0, 0), 'cloth': ((0.1, 0.06, 0.03), 0.8, 0, 0, 0), 'amber': ((0.8, 0.25, 0.01), 0.2, 0, 1, 0),
+    'skin': ((0.42, 0.25, 0.17), 0.55, 0, 0, 0), 'helmet': ((0.6, 0.57, 0.48), 0.2, 0, 1, 0), 'trim': ((0.03, 0.028, 0.027), 0.8, 0, 0, 0), 'shirt': ((0.42, 0.46, 0.5), 0.85, 0, 0, 0),
 }
 
 def preview_materials(colors={}):
@@ -454,6 +477,7 @@ def preview_materials(colors={}):
         b.inputs['Base Color'].default_value = (*c, 1)
         b.inputs['Roughness'].default_value, b.inputs['Metallic'].default_value = r, me
         b.inputs['Coat Weight'].default_value, b.inputs['Coat Roughness'].default_value = coat, 0.02
+        if name == 'glass': b.inputs['Base Color'].default_value, b.inputs['Transmission Weight'].default_value, b.inputs['IOR'].default_value = (.55, .6, .6, 1), 1, 1.08
         if glow: b.inputs['Emission Color'].default_value, b.inputs['Emission Strength'].default_value = (*c, 1), glow
         out[i] = m
     return out

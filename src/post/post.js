@@ -17,7 +17,7 @@ fn motionBlur(p: vec2f, res: vec2f, src: texture_2d<f32>, s: sampler,
 // is this bit of picture the car?
 fn onCar(wp: vec3f, inv: mat4x4f) -> bool {
   let l = (inv * vec4f(wp, 1.0)).xyz;
-  return abs(l.x) < 2.6 && l.y > 0.035 && l.y < 1.5 && abs(l.z) < 1.2;
+  return abs(l.x) < 2.36 && l.y > 0.05 && l.y < 1.3 && abs(l.z) < select(1.1, 1.02, l.y < 0.5);
 }
 fn blurred(p: vec2f, res: vec2f, src: texture_2d<f32>, s: sampler,
            cam: vec3f, fwd: vec3f, right: vec3f, up: vec3f, tanh: vec2f, prevVP: mat4x4f, amount: f32,
@@ -45,37 +45,37 @@ fn blurred(p: vec2f, res: vec2f, src: texture_2d<f32>, s: sampler,
       if (onCar(ep, rideInv)) { mine = true; q = rideVP * vec4f(ep, 1.0); break; }
     }
   }
-  if (mine) {
-    // a wall or a post between the camera and the car smears across it
-    let w0 = prevVP * vec4f(wp, 1.0);
-    if (w0.w > 0.0) {
-      var sweep = (uv - vec2f(w0.x / w0.w * 0.5 + 0.5, 0.5 - w0.y / w0.w * 0.5)) * amount * 1.4;
-      let sl = length(sweep);
-      if (sl > 0.12) { sweep *= 0.12 / sl; }
-      if (sl * res.x > 2.0) {
-        let k = fract(52.9829189 * fract(dot(p, vec2f(0.06711056, 0.00583715))));
-        var over = vec3f(0.0);
-        var hits = 0.0;
-        for (var i = 0; i < 10; i++) {
-          let at = uv + sweep * ((f32(i) + k) / 10.0 - 0.5);
-          let e = textureSampleLevel(src, s, at, 0.0);
-          if (e.a < 1.5 || exp(e.a - 2.0) > dist - 0.5) { continue; }
-          let nd = vec2f(at.x * 2.0 - 1.0, 1.0 - at.y * 2.0);
-          let ep = cam + normalize(fwd + right * nd.x * tanh.x + up * nd.y * tanh.y) * exp(e.a - 2.0);
-          if (onCar(ep, rideInv)) { continue; }
-          over += e.rgb;
-          hits += 1.0;
-        }
-        if (hits > 0.0) { c = vec4f(mix(c.rgb, over / hits, hits / 10.0), c.a); }
+  // whatever is nearer than this smears past its own outline and lies over it like a thin veil
+  let w0 = prevVP * vec4f(cam + dir * min(dist * select(0.6, 1.0, mine), 5.0), 1.0);
+  var veil = vec4f(0.0);
+  if (w0.w > 0.0) {
+    var sweep = (uv - vec2f(w0.x / w0.w * 0.5 + 0.5, 0.5 - w0.y / w0.w * 0.5)) * amount;
+    let sl = length(sweep);
+    if (sl > 0.12) { sweep *= 0.12 / sl; }
+    let long = min(sl, 0.12);
+    if (long * res.x > 2.5) {
+      let k = fract(52.9829189 * fract(dot(p, vec2f(0.06711056, 0.00583715))));
+      for (var i = 0; i < 10; i++) {
+        let at = uv + sweep * ((f32(i) + k) / 10.0 - 0.5);
+        let e = textureSampleLevel(src, s, at, 0.0);
+        if (e.a < 1.5 || exp(e.a - 2.0) > min(dist * 0.8, dist - 0.5)) { continue; }
+        let nd = vec2f(at.x * 2.0 - 1.0, 1.0 - at.y * 2.0);
+        let ep = cam + normalize(fwd + right * nd.x * tanh.x + up * nd.y * tanh.y) * exp(e.a - 2.0);
+        if (ride > 0.5 && onCar(ep, rideInv)) { continue; }
+        // does this bit of it really pass over here while the shutter is open?
+        let b = prevVP * vec4f(ep, 1.0);
+        let run = min(length(at - vec2f(b.x / b.w * 0.5 + 0.5, 0.5 - b.y / b.w * 0.5)) * amount, 0.12);
+        if (b.w > 0.0 && length(at - uv) < run * 0.5) { veil += vec4f(e.rgb, 1.0) * min(long / 10.0 / run, 1.0); }
       }
     }
   }
-  if (q.w <= 0.0) { return c; }
+  if (veil.a > 1.0) { veil /= veil.a; }
+  if (q.w <= 0.0) { return vec4f(c.rgb * (1.0 - veil.a) + veil.rgb, c.a); }
   let prev = vec2f(q.x / q.w * 0.5 + 0.5, 0.5 - q.y / q.w * 0.5);
   var v = (uv - prev) * amount;
   let len = length(v);
   if (len > 0.11) { v *= 0.11 / len; }
-  if (len * res.x < 1.0) { return c; }
+  if (len * res.x < 1.0) { return vec4f(c.rgb * (1.0 - veil.a) + veil.rgb, c.a); }
   let j = fract(52.9829189 * fract(dot(p, vec2f(0.06711056, 0.00583715))));
   var sum = vec3f(0.0);
   var wsum = 0.0;
@@ -85,7 +85,8 @@ fn blurred(p: vec2f, res: vec2f, src: texture_2d<f32>, s: sampler,
     let at = uv + v * t;
     let e = textureSampleLevel(src, s, at, 0.0);
     var w = 1.0;
-    if (ride > 0.5 && !mine && e.a > 1.5 && e.a < 6.1) {
+    if (!mine && e.a > 1.5 && exp(e.a - 2.0) < dist * 0.8 - 0.5) { w = 0.0; }
+    else if (ride > 0.5 && !mine && e.a > 1.5 && e.a < 6.1) {
       // the streaks run behind the car, never out of it
       let nd = vec2f(at.x * 2.0 - 1.0, 1.0 - at.y * 2.0);
       let ep = cam + normalize(fwd + right * nd.x * tanh.x + up * nd.y * tanh.y) * exp(e.a - 2.0);
@@ -94,8 +95,8 @@ fn blurred(p: vec2f, res: vec2f, src: texture_2d<f32>, s: sampler,
     sum += e.rgb * w;
     wsum += w;
   }
-  if (wsum < 0.5) { return c; }
-  return vec4f(sum / wsum, c.a);
+  if (wsum < 0.5) { return vec4f(c.rgb * (1.0 - veil.a) + veil.rgb, c.a); }
+  return vec4f(sum / wsum * (1.0 - veil.a) + veil.rgb, c.a);
 }
 `);
 
@@ -137,15 +138,19 @@ fn bloomUp(p: vec2f, res: vec2f, small: texture_2d<f32>, same: texture_2d<f32>, 
 
 const finish = wgslFn(/* wgsl */`
 fn finish(p: vec2f, res: vec2f, src: texture_2d<f32>, bloom: texture_2d<f32>, s: sampler,
-          exposure: f32, time: f32, fadeIn: f32, heat: vec4f) -> vec4f {
+          exposure: f32, time: f32, fadeIn: f32, heat: vec4f, heatFar: f32, fill: f32) -> vec4f {
   var uv = p / res;
   // hot air over the exhaust bends what is seen through it
   if (heat.w > 0.0) {
     let h = (uv - heat.xy) * vec2f(res.x / res.y, 1.0) / heat.z;
     let k = smoothstep(1.0, 0.2, length(vec2f(h.x * 0.8, (h.y + 0.45) * 0.85))) * heat.w;
-    if (k > 0.0) {
+    // only what lies well beyond the tail, never the car itself
+    let own = textureSampleLevel(src, s, uv, 0.0).a;
+    if (k > 0.0 && (own < 1.5 || own > heatFar)) {
       let a = h * 15.0 + vec2f(0.0, time * 14.0);
-      uv += k * heat.z * 0.0042 * vec2f(sin(a.y * 2.1 + sin(a.x * 1.7 + time * 4.0)) + 0.6 * sin(a.y * 4.7 - a.x * 2.3), 0.6 * sin(a.x * 3.1 + a.y));
+      let bent = uv + k * heat.z * 0.0018 * vec2f(sin(a.y * 2.1 + sin(a.x * 1.7 + time * 4.0)) + 0.6 * sin(a.y * 4.7 - a.x * 2.3), 0.6 * sin(a.x * 3.1 + a.y));
+      let there = textureSampleLevel(src, s, bent, 0.0).a;
+      if (there < 1.5 || there > heatFar) { uv = bent; }
     }
   }
   let cc = uv - 0.5;
@@ -187,9 +192,14 @@ fn finish(p: vec2f, res: vec2f, src: texture_2d<f32>, bloom: texture_2d<f32>, s:
   let glow = textureSampleLevel(bloom, s, uv, 0.0).rgb;
   col += glow * 0.03;
   col *= exposure * (1.0 - r2 * 0.3);
+  // a reflector board's worth of light in the deep shade
+  col *= 1.0 + fill * 0.1 / (0.1 + dot(col, vec3f(0.2126, 0.7152, 0.0722)));
   // film curve; bright colours keep most of their hue instead of all running to white
   let film = aces(col * 1.5);
-  let l0 = max(dot(col, vec3f(0.2126, 0.7152, 0.0722)), 1e-4);
+  // a pure red has little luminance of its own, so it is judged by its strongest channel or it would clip to a flat poster red
+  let top = max(max(col.r, max(col.g, col.b)), 1e-4);
+  let pure = 1.0 - min(col.r, min(col.g, col.b)) / top;
+  let l0 = mix(max(dot(col, vec3f(0.2126, 0.7152, 0.0722)), 1e-4), top, 0.85 * pure * pure * pure * pure);
   let hue = min(col / l0 * aces(vec3f(l0 * 1.5)).g, vec3f(1.0));
   // what is brighter than anything else goes white, as it does on a sensor
   col = mix(mix(film, hue, 0.68), vec3f(1.0, 0.985, 0.95), smoothstep(6.0, 46.0, l0));
@@ -243,6 +253,9 @@ export class Post {
       fadeIn: uniform(1),
       /** where the hot air is on the screen, how big, how strong */
       heat: uniform(new THREE.Vector4()),
+      /** how far off things must be for the hot air to bend them, as the picture's alpha holds it */
+      heatFar: uniform(0),
+      fill: uniform(0.25),
     };
     this.air = new Air(renderer, deps);
   }
@@ -286,7 +299,7 @@ export class Post {
     }
     const bloomTex = texture(this.up[this.up.length - 1].rt.texture);
     this.finalPass = makePass(finish({
-      p: screenCoordinate.xy, res: u.res, src: input, bloom: bloomTex, s: sampler(input), exposure: u.exposure, time: u.time, fadeIn: u.fadeIn, heat: u.heat,
+      p: screenCoordinate.xy, res: u.res, src: input, bloom: bloomTex, s: sampler(input), exposure: u.exposure, time: u.time, fadeIn: u.fadeIn, heat: u.heat, heatFar: u.heatFar, fill: u.fill,
     }));
   }
 

@@ -58,10 +58,20 @@ fn roadShade(wp: vec3f, nrm: vec3f, q: vec2f, info: vec4f, cam: vec3f, hmap: tex
   let rim = min(min(abs(along - l0), abs(along - l1)), min(abs(abs(u) - w0), abs(abs(u) - w1)));
   let inBox = has * step(l0 - 0.1, along) * step(along, l1 + 0.1) * step(w0 - 0.1, abs(u)) * step(abs(u), w1 + 0.1);
   let seam = (1.0 - smoothstep(0.02, 0.055 + 0.02 * c.r, rim)) * inBox * mid;
-  // cracks, and the tar that was poured into them
-  let vein = abs(b.g * 0.62 + c.g * 0.2 + a.g * 0.2 - 0.46);
-  let crack = (1.0 - smoothstep(0.002, 0.0075, vein)) * smoothstep(0.42, 0.56, a.a) * mid;
-  let tar = max(seam, (1.0 - smoothstep(0.006, 0.013, vein)) * smoothstep(0.6, 0.66, a.a) * mid);
+  // cracks: long ones wandering along the lane joints, some right across, a few patches broken up like dried mud,
+  // and the tar that was poured into the worst of them
+  let wander = (b.r - 0.5) * 0.5 + (c.r - 0.5) * 0.13 + (d.r - 0.5) * 0.03;
+  let alongD = min(abs(u - 0.16 + wander), abs(abs(u) - hw * 0.5 - 0.9 + wander * 1.4));
+  let alongOn = smoothstep(0.5, 0.56, textureSample(nz, sr, vec2f(0.13, s * 0.0061)).r * 0.6 + a.a * 0.4);
+  let cellS = floor(s / 7.3);
+  let hc = hash2(vec2f(cellS, 4.7));
+  let acrossD = abs(s - (cellS + 0.2 + 0.6 * hc.x) * 7.3 - u * (hc.y - 0.5) * 0.5 + wander * 1.6);
+  let acrossOn = step(0.62, hc.y) * step(hc.x * 5.0 - 3.2, u * sign(hc.x - 0.5) + 1.2);
+  let mud = smoothstep(0.1, 0.02, c.b) * smoothstep(0.585, 0.64, a.a * 0.55 + b.a * 0.45);
+  let w2 = 0.004 + soft * 0.35;
+  let faint = 0.004 / w2;
+  let crack = max(max((1.0 - smoothstep(w2 * 0.5, w2 * 1.5, alongD)) * alongOn, (1.0 - smoothstep(w2 * 0.5, w2 * 1.5, acrossD)) * acrossOn) * min(1.0, faint * 1.6), mud * 0.7 * close) * mid;
+  let tar = max(seam, (1.0 - smoothstep(0.022, 0.03 + soft, acrossD)) * acrossOn * step(0.8, hc.y) * mid);
   col = mix(col, vec3f(0.024, 0.023, 0.023), max(tar * 0.9, crack * 0.75));
   rough = mix(rough, 0.24, tar);
   // where the wheels run the stones are polished and dark with rubber; oil drips down the middle of each lane
@@ -110,7 +120,7 @@ fn roadShade(wp: vec3f, nrm: vec3f, q: vec2f, info: vec4f, cam: vec3f, hmap: tex
   let l = (carInv * vec4f(wp, 1.0)).xyz;
   let body = length(max(abs(l.xz) - vec2f(1.75, 0.62), vec2f(0.0)));
   let under = 1.0 - 0.94 * exp(-body * body * 5.5) * step(abs(l.y), 0.6);
-  let amb = (mix(GNDAMB * 0.6, SKYAMB, 0.35 + 0.65 * open) * (0.25 + 0.75 * open) + vec3f(0.08, 0.054, 0.032) * (1.0 - open)) * day * under;
+  let amb = (mix(GNDAMB * 0.6, SKYAMB, 0.35 + 0.65 * open) * (0.3 + 0.7 * open) + vec3f(0.15, 0.105, 0.064) * (1.0 - open)) * day * under;
   var out = col * (SUNCOL * max(dot(n, SUN), 0.0) * shadow * 0.9 + amb * 0.92 + lampLight(wp) * under);
 
   // low light skates along it: every stone's top catches the sun, and toward the horizon the whole road shines
@@ -209,7 +219,7 @@ export function dressRoad(blocks, rand, detail) {
     block(m, s, s + len, u0, u1, -1.6, h, c, MAT.stone);
     // coping stones, no two bedded alike
     const n = gapped ? 2 : 3;
-    for (let i = 0; i < n; i++) block(m, s + (len * i) / n + 0.02, s + (len * (i + 1)) / n - 0.02, u0 + 0.05, u1 - 0.05, h - 0.02, h + 0.1 + rand() * 0.025, tone(STONE, 0.8 + rand() * 0.32), MAT.stone);
+    for (let i = 0; i < n; i++) block(m, s + (len * i) / n + 0.02, s + (len * (i + 1)) / n - 0.02, u0 + 0.05, u1 - 0.05, h - 0.02, h + 0.1 + rand() * 0.025, tone(STONE, 0.8 + rand() * 0.32), MAT.dressed);
     if (gapped) block(m, s + len - 0.1, s + len + gap + 0.1, u0 - 0.06, u1 + 0.06, -1.6, 0.2, tone(STONE, 0.7), MAT.stone);
     if (rand() < 0.05 * detail) { const p = P(s + len / 2, u1 - 0.3); leaves(m, rand, p[0], p[1] + 0.5, p[2], 1.0, 0.6, 0.8, 50, 0.42, rand() < 0.45 ? pick(rand, BLOOMS) : GREEN); }
     s += len + gap;
@@ -253,7 +263,7 @@ export function dressRoad(blocks, rand, detail) {
     const r = roadAt(s), m = at(s, r.hw), h = 1.1 + 1.3 * noise2(s * 0.03, 2), c = r.hw;
     m.setWear(0.7, 2);
     block(m, s, s + 4.02, c + 1.05, c + 1.75, -0.6, h, tone(STONE, 0.48 + rand() * 0.26), MAT.stone);
-    block(m, s, s + 4.02, c + 1.0, c + 1.8, h, h + 0.1, tone(STONE, 0.95 + rand() * 0.2), MAT.stone);
+    block(m, s, s + 4.02, c + 1.0, c + 1.8, h, h + 0.1, tone(STONE, 0.95 + rand() * 0.2), MAT.dressed);
   }
   tunnel(blocks, rand);
   townRoad(blocks, rand, detail, at);
@@ -276,7 +286,7 @@ function tunnel(blocks, rand) {
     for (let i = 0; i < arch.length - 1; i++) m.face([pt(b, i), pt(a, i), pt(a, i + 1), pt(b, i + 1)], tone([0.3, 0.27, 0.22], 0.75 + noise2(a * 0.2, i) * 0.4), MAT.rock);
     for (const side of [-1, 1]) {
       const x0 = side * (T.half - 0.75), x1 = side * (T.half + 0.3);
-      m.face([W(a, x0, 0.2), W(b, x0, 0.2), W(b, x1, 0.2), W(a, x1, 0.2)], [0.36, 0.34, 0.3], MAT.stone, [[0, 1, 0], [0, 1, 0], [0, 1, 0], [0, 1, 0]]);
+      m.face([W(a, x0, 0.2), W(b, x0, 0.2), W(b, x1, 0.2), W(a, x1, 0.2)], [0.36, 0.34, 0.3], MAT.dressed, [[0, 1, 0], [0, 1, 0], [0, 1, 0], [0, 1, 0]]);
       m.face([W(a, x0, -0.4), W(b, x0, -0.4), W(b, x0, 0.2), W(a, x0, 0.2)], Math.round(a / STEP) % 2 ? [0.6, 0.57, 0.5] : [0.04, 0.04, 0.04], MAT.paint);
     }
   }
@@ -296,13 +306,13 @@ function tunnel(blocks, rand) {
     const brim = ([x, y]) => { if (y <= T.wall) return [Math.sign(x) * X, y]; const k = Math.min(X / Math.max(Math.abs(x), 1e-6), (H - T.wall) / (y - T.wall)); return [x * k, T.wall + (y - T.wall) * k]; };
     for (let i = 0; i < arch.length - 1; i++) {
       const [A, B, C, D] = [arch[i], arch[i + 1], ring[i], ring[i + 1]], E = brim(C), F = brim(D), c = tone(STONE, 0.95 + (i % 2) * 0.22 + rand() * 0.12);
-      m.face([at(...A, 2.6), at(...B, 2.6), at(...D, 2.6), at(...C, 2.6)], c, MAT.stone);
-      m.face([at(...A, 0), at(...A, 2.6), at(...B, 2.6), at(...B, 0)], tone(c, 0.85), MAT.stone);
+      m.face([at(...A, 2.6), at(...B, 2.6), at(...D, 2.6), at(...C, 2.6)], c, MAT.dressed);
+      m.face([at(...A, 0), at(...A, 2.6), at(...B, 2.6), at(...B, 0)], tone(c, 0.85), MAT.dressed);
       m.face([at(...C, 2.5), at(...D, 2.5), at(...F, 2.5), at(...E, 2.5)], tone(STONE, 0.8 + rand() * 0.2), MAT.stone);
       if (Math.abs(Math.abs(E[0]) - X) < 0.01 !== Math.abs(Math.abs(F[0]) - X) < 0.01) m.face([at(...E, 2.5), at(...F, 2.5), at(Math.sign(E[0] + F[0]) * X, H, 2.5)], tone(STONE, 0.88), MAT.stone);
     }
-    m.face([at(-X - 0.3, H, 2.8), at(X + 0.3, H, 2.8), at(X + 0.3, H + 0.4, 2.8), at(-X - 0.3, H + 0.4, 2.8)], tone(STONE, 1.2), MAT.stone);
-    m.face([at(-X - 0.3, H + 0.4, 2.8), at(X + 0.3, H + 0.4, 2.8), at(X + 0.3, H + 0.4, -3), at(-X - 0.3, H + 0.4, -3)], tone(STONE, 1.1), MAT.stone, [[0, 1, 0], [0, 1, 0], [0, 1, 0], [0, 1, 0]]);
+    m.face([at(-X - 0.3, H, 2.8), at(X + 0.3, H, 2.8), at(X + 0.3, H + 0.4, 2.8), at(-X - 0.3, H + 0.4, 2.8)], tone(STONE, 1.2), MAT.dressed);
+    m.face([at(-X - 0.3, H + 0.4, 2.8), at(X + 0.3, H + 0.4, 2.8), at(X + 0.3, H + 0.4, -3), at(-X - 0.3, H + 0.4, -3)], tone(STONE, 1.1), MAT.dressed, [[0, 1, 0], [0, 1, 0], [0, 1, 0], [0, 1, 0]]);
     for (const side of [-1, 1]) m.face([at(side * X, -1, 2.5), at(side * X, -1, -4), at(side * X, H, -4), at(side * X, H, 2.5)], tone(STONE, 0.8), MAT.stone);
     for (let i = 0; i < 6; i++) { const q = at((rand() - 0.5) * 14, H + 0.5, 2.0); leaves(m, rand, q[0], q[1], q[2], 1.5, 0.9, 1.0, 60, 0.5, rand() < 0.3 ? BLOOMS[0] : GREEN); }
   }
@@ -315,7 +325,7 @@ function townRoad(blocks, rand, detail, at) {
     m.setWear(0.6, 2);
     for (const side of [-1, 1]) {
       const k = side * r.hw, c = tone(STONE, 1.0 + rand() * 0.35);
-      if (!mole) block(m, s + 0.02, e - 0.02, k, k + side * 0.2, -0.3, street ? 0.1 : 0.15, c, MAT.stone, false);
+      if (!mole) block(m, s + 0.02, e - 0.02, k, k + side * 0.2, -0.3, street ? 0.1 : 0.15, c, MAT.dressed, false);
       if (!street) continue;
       // the apron, level with the kerb, runs in under the walls on either side
       const a = P(s, k + side * 0.18), b = P(e, side * (r1.hw + 0.18)), A = P(s, k + side * 2.4), B = P(e, side * (r1.hw + 2.4));
@@ -343,7 +353,7 @@ function townRoad(blocks, rand, detail, at) {
 /** A lemon tree in a terracotta tub. */
 function lemon(m, rand, x, y, z) {
   m.setWear(0.3, 2);
-  m.lathe(x, z, [[0.34, y], [0.46, y + 0.55], [0.5, y + 0.62], [0.42, y + 0.62]], 12, [0.46, 0.2, 0.1], MAT.stone);
+  m.lathe(x, z, [[0.34, y], [0.46, y + 0.55], [0.5, y + 0.62], [0.42, y + 0.62]], 12, [0.46, 0.2, 0.1], MAT.dressed);
   m.rod([x, y + 0.5, z], [x + 0.05, y + 1.5, z], 0.09, [0.16, 0.12, 0.07], MAT.wood);
   leaves(m, rand, x, y + 2.0, z, 0.85, 0.75, 0.85, 130, 0.34, GREEN);
   for (let i = 0; i < 26; i++) {

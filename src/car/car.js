@@ -4,7 +4,7 @@ import { uniform } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clamp, lerp, smoothstep } from '../core/math.js';
-import { carMaterial, armBlur } from './material.js';
+import { carMaterial, glassMaterial, armBlur } from './material.js';
 import { FRONT, REAR } from './spec.js';
 import file from './car.glb?url';
 
@@ -14,7 +14,7 @@ export async function loadModel(url) {
   return out;
 }
 
-const RED = [0.35, 0.0042, 0.0034];
+const RED = [0.175, 0.0055, 0.0072], LEATHER = [0.22, 0.105, 0.045];
 const WHEELS = [['front', FRONT, -0.83, 0.342], ['front', FRONT, 0.83, 0.342], ['rear', REAR, -0.815, 0.356], ['rear', REAR, 0.815, 0.356]];
 // where the arms' faces lie and where they end, from tools/blender/car.py
 const FACE = { front: [0.0893, 0.258], rear: [0.1137, 0.270] };
@@ -25,10 +25,12 @@ export class Car {
     this.lights = uniform(new THREE.Vector4(7, 1.4, 0, 0));
     this.turn = uniform(0);
     this.sweep = uniform(0);
-    const mat = carMaterial(deps, probe, { paint: RED, lights: this.lights, grime: 0.55 });
+    const mat = carMaterial(deps, probe, { paint: RED, cloth: LEATHER, lights: this.lights, grime: 0.55 });
     this.group = new THREE.Group();
     this.body = new THREE.Mesh(geo.body, mat);
-    this.group.add(this.body);
+    this.glass = new THREE.Mesh(geo.glass, glassMaterial(deps, probe));
+    this.glass.renderOrder = 4;
+    this.group.add(this.body, this.glass);
     this.wheels = WHEELS.map(([end, x, z, r]) => {
       const w = { x, z, r, end, hub: new THREE.Mesh(geo[`wheel_${end}`], mat), arms: new THREE.Mesh(geo[`arms_${end}`], mat), caliper: new THREE.Mesh(geo[`caliper_${end}`], mat) };
       const [face, rim] = FACE[end];
@@ -40,7 +42,7 @@ export class Car {
     this.meshes = this.group.children.slice();
     for (const m of this.meshes) { m.matrixAutoUpdate = false; m.frustumCulled = false; }
     // what throws a shadow
-    this.casters = this.meshes.filter((m) => !this.wheels.some((w) => w.blur === m || w.arms === m));
+    this.casters = this.meshes.filter((m) => m !== this.glass && !this.wheels.some((w) => w.blur === m || w.arms === m));
     return this;
   }
 
@@ -48,6 +50,7 @@ export class Car {
   update(car, shutter) {
     const m = new THREE.Matrix4(), k = new THREE.Matrix4();
     this.body.matrix.copy(car.body);
+    this.glass.matrix.copy(car.body);
     const inv = car.matrix.clone().invert().multiply(car.body);
     const rate = car.spinRate ?? car.v / 0.348, sweep = Math.abs(rate) * shutter, blurred = sweep > 0.035;
     this.turn.value = -car.spin % (Math.PI * 2);

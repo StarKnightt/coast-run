@@ -90,17 +90,20 @@ async function main() {
     u.prevVP.value.multiplyMatrices(prevCamera.projectionMatrix, prevCamera.matrixWorldInverse);
     // the camera travels with the car, so the car stays sharp and the road under it does not
     u.ride.value = 1;
-    u.rideInv.value.copy(car.body).invert();
-    u.rideVP.value.multiplyMatrices(u.prevVP.value, prevCar.body).multiply(u.rideInv.value);
+    u.rideInv.value.copy(car.matrix).invert();
+    u.rideVP.value.multiplyMatrices(u.prevVP.value, prevCar.matrix).multiply(u.rideInv.value);
     u.blur.value = shutter;
     u.time.value = time;
     // hot air over the exhaust, for whoever is behind it
     hot.set(-2.3, 0.62, 0).applyMatrix4(car.body);
     const far = hot.distanceTo(camera.position), behind = -toCar.copy(hot).sub(camera.position).normalize().dot(car.fwd);
     hot.project(camera);
-    u.heat.value.set(hot.x * 0.5 + 0.5, 0.5 - hot.y * 0.5, 0.95 / (far * th * 2), behind < -0.1 && far < 14 ? smoothstep(-0.1, -0.6, behind) * (0.35 + 0.65 * smoothstep(34, 8, Math.abs(car.v))) * smoothstep(14, 8, far) : 0);
+    u.heat.value.set(hot.x * 0.5 + 0.5, 0.5 - hot.y * 0.5, 0.95 / (far * th * 2), behind < -0.1 && far < 14 ? smoothstep(-0.1, -0.6, behind) * (0.35 + 0.65 * smoothstep(34, 8, Math.abs(car.v))) * smoothstep(14, 8, far) * smoothstep(0.5, 7, Math.abs(car.v)) : 0);
+    u.heatFar.value = 2 + Math.log(far + 5);
     const into = u.fwd.value.dot(SUN_V);
-    u.exposure.value = metered(into, car, camera.position);
+    const { exposure, fill } = metered(into, car, camera.position);
+    u.exposure.value = exposure;
+    u.fill.value = fill;
     post.render(world.scene, camera, { output, reset, blend });
   }
 

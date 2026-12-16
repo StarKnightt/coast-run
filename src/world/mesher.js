@@ -6,7 +6,7 @@ import { U } from '../core/uniforms.js';
 import { skyLib, shadowLib, tunnelLib, lightInputs, LIGHT_PARAMS } from '../sky/lib.js';
 import { heightLib } from './heights.js';
 
-export const MAT = { plaster: 0, tile: 1, glass: 2, wood: 3, paint: 4, stone: 5, metal: 6, cloth: 7, lamp: 8, leaf: 9, cobble: 10, net: 11, hull: 12, sail: 13, rock: 14, shutter: 15 };
+export const MAT = { plaster: 0, tile: 1, glass: 2, wood: 3, paint: 4, stone: 5, metal: 6, cloth: 7, lamp: 8, leaf: 9, cobble: 10, net: 11, hull: 12, sail: 13, rock: 14, shutter: 15, dressed: 16 };
 
 const V = (a) => (a.isVector3 ? a : new THREE.Vector3(...a));
 const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), nn = new THREE.Vector3(), uu = new THREE.Vector3(), vv = new THREE.Vector3();
@@ -301,14 +301,52 @@ fn builtShade(wp: vec3f, nrm: vec3f, tint4: vec4f, uvv: vec2f, info: vec2f, cam:
     col = mix(col, col * 1.35 + vec3f(0.02, 0.022, 0.02), smoothstep(0.35, 0.75, n3.r) * (0.25 + age * 0.45));
     col *= 0.88 + 0.22 * n1.r;
   } else if (m == 5) {
-    let wob = uvv.y * 2.1 + (n4.r - 0.5) * 0.7;
-    let course = floor(wob);
-    let run = uvv.x * 1.15 + course * 0.43 + (n2.r - 0.5) * 0.4;
-    let mortar = max(1.0 - smoothstep(0.02, 0.11, fract(run)), 1.0 - smoothstep(0.03, 0.17, fract(wob)));
-    let r = fract(sin(dot(vec2f(floor(run), course), vec2f(12.9898, 78.233))) * 43758.5453);
-    col *= (0.66 + 0.55 * r) * (0.72 + 0.55 * n2.r) * (1.0 - mortar * 0.38 * near);
-    col = mix(col, col * vec3f(0.62, 0.68, 0.4), smoothstep(0.55, 0.75, n1.g) * 0.7);
-    n = normalize(n - (T * grain.x + B * grain.y) * 2.2 * near);
+    // coursed rubble: stones a hand or two long in uneven rows, bedded in mortar that has washed back behind their faces
+    let q = uvv + (vec2f(n2.r, n2.a) - 0.5) * 0.035 + (vec2f(leafN.r, leafN.a) - 0.5) * 0.012;
+    let tallest = 0.23;
+    let row0 = floor(q.y / tallest);
+    let lower = (row0 + 0.36 * (hash1(row0 * 7.31) - 0.5)) * tallest;
+    let upper = (row0 + 1.0 + 0.36 * (hash1(row0 * 7.31 + 7.31) - 0.5)) * tallest;
+    var row = row0;
+    var y0 = lower;
+    var y1 = upper;
+    if (q.y < lower) { row -= 1.0; y1 = lower; y0 = (row + 0.36 * (hash1(row * 7.31) - 0.5)) * tallest; }
+    if (q.y > upper) { row += 1.0; y0 = upper; y1 = (row + 1.0 + 0.36 * (hash1(row * 7.31 + 7.31) - 0.5)) * tallest; }
+    let wide = 0.30 + 0.16 * hash1(row * 3.17 + 0.5);
+    let x = q.x / wide + hash1(row * 5.9) * 9.0;
+    var id = floor(x);
+    var x0 = id + 0.55 * (hash1(id * 1.7 + row * 13.1) - 0.5);
+    var x1 = id + 1.0 + 0.55 * (hash1(id * 1.7 + 1.7 + row * 13.1) - 0.5);
+    if (x < x0) { id -= 1.0; x1 = x0; x0 = id + 0.55 * (hash1(id * 1.7 + row * 13.1) - 0.5); }
+    if (x > x1) { id += 1.0; x0 = x1; x1 = id + 1.0 + 0.55 * (hash1(id * 1.7 + 1.7 + row * 13.1) - 0.5); }
+    let toX = vec2f(x - x0, x1 - x) * wide;
+    let toY = vec2f(q.y - y0, y1 - q.y);
+    let gap = min(min(toX.x, toX.y), min(toY.x, toY.y));
+    let seen = 1.0 - smoothstep(0.03, 0.11, max(foot.x, foot.y));
+    let soft = max(max(foot.x, foot.y) * 0.8, 0.005);
+    let joint = (1.0 - smoothstep(0.011 - soft * 0.5, 0.011 + soft, gap)) * seen;
+    let r = hash1(id * 12.9 + row * 78.2);
+    let r2 = hash1(id * 39.3 + row * 11.1);
+    var stoneCol = col * (0.62 + 0.62 * r) * mix(vec3f(1.1, 0.98, 0.84), vec3f(0.9, 0.98, 1.06), r2);
+    stoneCol = mix(col * (0.8 + 0.2 * r), stoneCol, 0.35 + 0.65 * seen);
+    stoneCol *= (0.66 + 0.62 * n2.r) * (0.82 + 0.36 * leafN.r);
+    // here and there a course has been patched with brick, and lime has run down over the face
+    stoneCol = mix(stoneCol, vec3f(0.3, 0.145, 0.085) * (0.7 + 0.6 * r), step(0.93, r2) * step(0.5, n1.r) * seen);
+    stoneCol = mix(stoneCol, col * vec3f(1.15, 1.12, 1.05), smoothstep(0.6, 0.78, n3.r * 0.7 + n4.a * 0.3) * 0.45);
+    col = mix(stoneCol, vec3f(0.2, 0.165, 0.115) * (0.5 + 0.5 * n2.a), joint * 0.85);
+    col *= 1.0 - (1.0 - smoothstep(0.0, 0.05, gap)) * 0.2 * seen;
+    col = mix(col, col * vec3f(0.62, 0.68, 0.4), smoothstep(0.55, 0.75, n1.g) * 0.6);
+    ao = 1.0 - joint * 0.45;
+    // each face leans a little and rounds off toward its joints
+    let edgeX = (smoothstep(0.045, 0.0, toX.y) - smoothstep(0.045, 0.0, toX.x)) * 0.75;
+    let edgeY = (smoothstep(0.04, 0.0, toY.y) - smoothstep(0.04, 0.0, toY.x)) * 0.75;
+    n = normalize(n + (T * (edgeX + (r - 0.5) * 0.28) + B * (edgeY + (r2 - 0.5) * 0.22)) * seen - (T * grain.x + B * grain.y) * 1.7 * near);
+  } else if (m == 16) {
+    // one dressed block: tooled flat, worn at the corners, weathered in patches
+    col *= (0.74 + 0.42 * n2.r) * (0.84 + 0.3 * leafN.r) * (0.86 + 0.26 * n1.r);
+    col = mix(col, col * vec3f(0.62, 0.66, 0.44), smoothstep(0.56, 0.74, n1.g) * 0.6);
+    col *= 1.0 - smoothstep(0.62, 0.72, leafN.a) * 0.3 * near;
+    n = normalize(n - (T * grain.x + B * grain.y) * 1.5 * near);
   } else if (m == 14) {
     // quarried rock: broken faces, stained and pitted, no courses
     col *= (0.55 + 0.75 * n2.r) * (0.75 + 0.5 * n3.r);
@@ -350,14 +388,14 @@ fn builtShade(wp: vec3f, nrm: vec3f, tint4: vec4f, uvv: vec2f, info: vec2f, cam:
     // leaves and blossom: ragged cut-outs
     if (leafN.a + (leafN.r - 0.5) * 0.7 < 0.5 + 0.06 * near) { discard; }
     let r = fract(sin(dot(floor(uvv * 7.0 + wp.xz), vec2f(12.9898, 78.233))) * 43758.5453);
-    let green = mix(vec3f(0.035, 0.085, 0.012), vec3f(0.14, 0.2, 0.035), leafN.r);
+    let green = mix(vec3f(0.022, 0.045, 0.011), vec3f(0.085, 0.108, 0.030), leafN.r);
     col = mix(green, tint * (0.7 + 0.6 * leafN.g), step(0.52, r));
   } else if (m == 10) {
     // worn cobbles with weeds between
     let seam = 1.0 - smoothstep(0.0, 0.11, cobN.b);
     col *= (0.68 + 0.55 * n2.r) * (0.8 + 0.4 * n1.r);
     col = mix(col, vec3f(0.13, 0.12, 0.05), seam * 0.65 * near);
-    col = mix(col, vec3f(0.07, 0.11, 0.025), smoothstep(0.6, 0.75, n4.g) * 0.7);
+    col = mix(col, vec3f(0.085, 0.09, 0.04), smoothstep(0.62, 0.8, n4.g) * (0.2 + 0.6 * seam));
     n = normalize(n - (T * grain.x + B * grain.y) * 1.6 * near);
   } else if (m == 11) {
     // knotted mesh bunched in folds
@@ -368,7 +406,7 @@ fn builtShade(wp: vec3f, nrm: vec3f, tint4: vec4f, uvv: vec2f, info: vec2f, cam:
   }
   // wet and weedy just above the water
   let wet = 1.0 - smoothstep(0.25, 0.75, wp.y + (n2.r - 0.5) * 0.35);
-  if (m == 5 || m == 14) { col = mix(col, vec3f(0.04, 0.05, 0.02), wet * 0.8); }
+  if (m == 5 || m == 14 || m == 16) { col = mix(col, vec3f(0.04, 0.05, 0.02), wet * 0.8); }
 
   let shadow = sunAt(wp + normalize(nrm) * select(-0.45, 0.45, dot(nrm, V) > 0.0), 1.2, smat, smap, sh, wmat, wmap, cmat, cmap);
   let lit = max(dot(n, SUN), 0.0);
@@ -376,7 +414,7 @@ fn builtShade(wp: vec3f, nrm: vec3f, tint4: vec4f, uvv: vec2f, info: vec2f, cam:
   // light bounced up off sunlit stone and water
   // how much sky this spot sees between the roofs round it; the rest is light off the walls opposite
   let open = skyView(hmap, sr, wp, n);
-  let amb = mix(GNDAMB * 1.1, SKYAMB, hemi * 0.75 + 0.25 * open) * (0.24 + 0.76 * open) + vec3f(0.085, 0.056, 0.032) * (1.0 - open);
+  let amb = mix(GNDAMB * 1.1, SKYAMB, hemi * 0.75 + 0.25 * open) * (0.3 + 0.7 * open) + vec3f(0.17, 0.115, 0.068) * (1.0 - open) * (0.75 + 0.25 * dot(n, -SUN));
   let day = daylight(wp);
   var out = col * (SUNCOL * lit * shadow * 0.9 + amb * 0.84 * ao * day + lampLight(wp));
 
@@ -419,6 +457,7 @@ fn builtShade(wp: vec3f, nrm: vec3f, tint4: vec4f, uvv: vec2f, info: vec2f, cam:
   out = aerial(out, cam, wp);
   return vec4f(out, 2.0 + log(max(dist, 1.0)));
 }
+fn hash1(x: f32) -> f32 { return fract(sin(x * 12.9898 + 4.1414) * 43758.5453); }
 `, [skyLib, shadowLib, tunnelLib, heightLib]);
 
 export function builtMaterial(deps) {

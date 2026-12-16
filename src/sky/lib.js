@@ -98,10 +98,28 @@ fn lampLight(wp: vec3f) -> vec3f {
 }
 `);
 
+// three.js gives Android no comparison samplers, so there the four nearest depths are compared by hand
+const COMPARES = typeof navigator === 'undefined' || !/Android/.test(navigator.userAgent);
+export const SHADOW_SAMPLER = COMPARES ? 'sampler_comparison' : 'sampler';
+const TAP = COMPARES
+  ? `fn shadowTap(map: texture_depth_2d, s: sampler_comparison, uv: vec2f, z: f32) -> f32 { return textureSampleCompareLevel(map, s, uv, z); }`
+  : `fn shadowTap(map: texture_depth_2d, s: sampler, uv: vec2f, z: f32) -> f32 {
+  let top = vec2i(textureDimensions(map)) - 1;
+  let p = uv * vec2f(top + 1) - 0.5;
+  let i = vec2i(floor(p));
+  let f = fract(p);
+  let a = step(z, textureLoad(map, clamp(i, vec2i(0), top), 0));
+  let b = step(z, textureLoad(map, clamp(i + vec2i(1, 0), vec2i(0), top), 0));
+  let c = step(z, textureLoad(map, clamp(i + vec2i(0, 1), vec2i(0), top), 0));
+  let d = step(z, textureLoad(map, clamp(i + vec2i(1, 1), vec2i(0), top), 0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}`;
+
 /** Everything that stands between a point and the sun. */
 export const shadowLib = wgslFn(/* wgsl */`
 fn shadowAnchor() -> f32 { return 0.0; }
-fn stillShadow(wp: vec3f, m: mat4x4f, map: texture_depth_2d, s: sampler_comparison, radius: f32) -> f32 {
+${TAP}
+fn stillShadow(wp: vec3f, m: mat4x4f, map: texture_depth_2d, s: ${SHADOW_SAMPLER}, radius: f32) -> f32 {
   let sc = m * vec4f(wp, 1.0);
   let p = sc.xyz / sc.w;
   let uv = vec2f(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5);
@@ -111,11 +129,11 @@ fn stillShadow(wp: vec3f, m: mat4x4f, map: texture_depth_2d, s: sampler_comparis
     vec2f(-0.326, -0.406), vec2f(-0.840, -0.074), vec2f(-0.696, 0.457), vec2f(-0.203, 0.621),
     vec2f(0.962, -0.195), vec2f(0.473, -0.480), vec2f(0.519, 0.767), vec2f(0.185, -0.893));
   var sum = 0.0;
-  for (var i = 0; i < 8; i++) { sum += textureSampleCompareLevel(map, s, uv + off[i] * texel, p.z - 0.0006); }
+  for (var i = 0; i < 8; i++) { sum += shadowTap(map, s, uv + off[i] * texel, p.z - 0.0006); }
   return sum / 8.0;
 }
 // The cars' own map, sharp where a wheel meets the road and softer along the shadow.
-fn carShadow(wp: vec3f, m: mat4x4f, map: texture_depth_2d, s: sampler_comparison) -> f32 {
+fn carShadow(wp: vec3f, m: mat4x4f, map: texture_depth_2d, s: ${SHADOW_SAMPLER}) -> f32 {
   let sc = m * vec4f(wp, 1.0);
   let uv = vec2f(sc.x * 0.5 + 0.5, 0.5 - sc.y * 0.5);
   if (uv.x <= 0.002 || uv.x >= 0.998 || uv.y <= 0.002 || uv.y >= 0.998 || sc.z >= 1.0 || sc.z <= 0.0) { return 1.0; }
@@ -124,11 +142,11 @@ fn carShadow(wp: vec3f, m: mat4x4f, map: texture_depth_2d, s: sampler_comparison
   for (var i = 0; i < 8; i++) {
     let a = f32(i) * 2.39996;
     let q = sqrt((f32(i) + 0.5) / 8.0) * 0.0016;
-    sum += textureSampleCompareLevel(map, s, uv + vec2f(cos(a), sin(a)) * q, z);
+    sum += shadowTap(map, s, uv + vec2f(cos(a), sin(a)) * q, z);
   }
   return sum / 8.0;
 }
-fn sunAt(wp: vec3f, radius: f32, smat: mat4x4f, smap: texture_depth_2d, sh: sampler_comparison, wmat: mat4x4f, wmap: texture_depth_2d, cmat: mat4x4f, cmap: texture_depth_2d) -> f32 {
+fn sunAt(wp: vec3f, radius: f32, smat: mat4x4f, smap: texture_depth_2d, sh: ${SHADOW_SAMPLER}, wmat: mat4x4f, wmap: texture_depth_2d, cmat: mat4x4f, cmap: texture_depth_2d) -> f32 {
   // the town has one map, the coast road east of it another
   var a = 1.0;
   if (wp.x < ${f(SPLIT)}) { a = stillShadow(wp, smat, smap, sh, radius); } else { a = stillShadow(wp, cmat, cmap, sh, radius); }
@@ -142,4 +160,4 @@ export function lightInputs({ shadow, coastShadow, carShadow }) {
   const smap = texture(shadow.map);
   return { smat: U.shadowMat, smap, sh: samplerComparison(smap), wmat: U.carMat, wmap: texture(carShadow.map), cmat: U.coastMat, cmap: texture(coastShadow.map) };
 }
-export const LIGHT_PARAMS = `smat: mat4x4f, smap: texture_depth_2d, sh: sampler_comparison, wmat: mat4x4f, wmap: texture_depth_2d, cmat: mat4x4f, cmap: texture_depth_2d`;
+export const LIGHT_PARAMS = `smat: mat4x4f, smap: texture_depth_2d, sh: ${SHADOW_SAMPLER}, wmat: mat4x4f, wmap: texture_depth_2d, cmat: mat4x4f, cmap: texture_depth_2d`;

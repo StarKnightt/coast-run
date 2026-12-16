@@ -6,13 +6,13 @@ import { wgslFn, texture, sampler, samplerComparison, uniform, screenCoordinate 
 import { config } from '../config.js';
 import { U } from '../core/uniforms.js';
 import { makePass, runPass, makeTarget } from '../core/gpu.js';
-import { skyLib, shadowLib, tunnelLib } from '../sky/lib.js';
+import { skyLib, shadowLib, tunnelLib, SHADOW_SAMPLER } from '../sky/lib.js';
 import { SPLIT } from '../core/shadow.js';
 
 const airMarch = wgslFn(/* wgsl */`
 fn airMarch(p: vec2f, res: vec2f, jit2: vec2f, frame: f32, src: texture_2d<f32>, s: sampler, blue: texture_2d<f32>,
   cam: vec3f, fwd: vec3f, right: vec3f, up: vec3f, tanh: vec2f,
-  smap: texture_depth_2d, sh: sampler_comparison, smat: mat4x4f, cmap: texture_depth_2d, cmat: mat4x4f, airSteps: f32) -> vec4f {
+  smap: texture_depth_2d, sh: ${SHADOW_SAMPLER}, smat: mat4x4f, cmap: texture_depth_2d, cmat: mat4x4f, airSteps: f32) -> vec4f {
   let uv = p / res + jit2;
   let a = textureSampleLevel(src, s, uv, 0.0).a;
   let dist = exp(clamp(a, 2.0, 12.2) - 2.0);
@@ -38,7 +38,7 @@ fn airMarch(p: vec2f, res: vec2f, jit2: vec2f, frame: f32, src: texture_2d<f32>,
     if (east) { sc = cmat * vec4f(q, 1.0); }
     let pr = vec3f(sc.x * 0.5 + 0.5, 0.5 - sc.y * 0.5, sc.z);
     if (all(pr > vec3f(0.0)) && all(pr < vec3f(1.0))) {
-      if (east) { lit = textureSampleCompareLevel(cmap, sh, pr.xy, pr.z - 0.0006); } else { lit = textureSampleCompareLevel(smap, sh, pr.xy, pr.z - 0.0006); }
+      if (east) { lit = shadowTap(cmap, sh, pr.xy, pr.z - 0.0006); } else { lit = shadowTap(smap, sh, pr.xy, pr.z - 0.0006); }
     }
     // exhaust and dust hang in the tunnel, so the light coming in at its mouth stands in the air
     let hang = 1.0 + 9.0 * (1.0 - daylight(q));

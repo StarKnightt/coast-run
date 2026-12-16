@@ -127,22 +127,6 @@ def van():
     return join(parts), wheel(.31, .19, .17, 'rim'), [(1.36, .76), (-1.22, .76)]
 
 # ---------------------------------------------------------------- the scooter: a shield, a floor, two round hips, and its rider apart
-def blob(S, mat, levels=2, n=10):
-    """Closed soft form from rings along x: each (x, y half width, z middle, z half height, how square, y middle)."""
-    V, F = [], []
-    for x, w, z, h, p, *y0 in S:
-        for a in np.linspace(0, 2 * math.pi, n, endpoint=False):
-            c, s = math.cos(a), math.sin(a)
-            V.append((x, (y0[0] if y0 else 0) + w * math.copysign(abs(c) ** p, c), z + h * math.copysign(abs(s) ** p, s)))
-    for i in range(len(S) - 1):
-        for k in range(n): F.append((i * n + k, (i + 1) * n + k, (i + 1) * n + (k + 1) % n, i * n + (k + 1) % n))
-    F += [tuple(range(n))[::-1], tuple((len(S) - 1) * n + k for k in range(n))]
-    sk = Skin(V, F, levels=levels, half=False)
-    for f in sk.bm.faces: f[sk.mat] = MAT[mat]
-    return outward(sk.part(False))
-
-def limb(points, radii, mat): return tube(round_line(points, False, 5), np.interp(np.linspace(0, 1, (len(points) - 1) * 5 + 1), np.linspace(0, 1, len(radii)), radii), mat, 12)
-
 def scooter():
     parts = [blob([(-.86, .05, .50, .06, .9), (-.80, .13, .52, .13, .9), (-.62, .185, .53, .19, .85), (-.40, .20, .53, .215, .85), (-.20, .175, .52, .20, .85), (-.08, .12, .50, .16, .9), (-.02, .06, .48, .10, 1)], 'paint')]
     parts.append(blob([(-.10, .17, .255, .025, .6), (.05, .185, .25, .025, .6), (.28, .185, .25, .025, .6), (.38, .17, .29, .03, .6)], 'paint'))
@@ -172,17 +156,24 @@ def scooter():
     # the rider, sitting easy
     R = [blob([(-.46, .02, .84, .02, 1), (-.45, .165, .86, .10, .9), (-.42, .17, .98, .12, .9), (-.40, .16, 1.0, .12, .9)], 'cloth')] if False else []
     torso = []
-    for t, w2, d, x in ((0, .165, .115, -.42), (.18, .165, .12, -.43), (.42, .155, .11, -.42), (.68, .185, .118, -.38), (.86, .19, .105, -.35), (.96, .12, .07, -.335), (1, .06, .055, -.325)):
-        torso.append([(x + d * math.cos(a), w2 * math.sin(a), lerp(.80, 1.36, t)) for a in np.linspace(0, 2 * math.pi, 18, endpoint=False)])
+    keys = np.array([(0, .165, .115, -.42), (.18, .168, .122, -.43), (.42, .160, .114, -.42), (.68, .188, .120, -.38), (.86, .185, .105, -.35), (.95, .125, .078, -.335), (1, .062, .058, -.325)])
+    w3, d3, x3 = (curve(keys[:, 0], keys[:, k]) for k in (1, 2, 3))
+    for t in np.linspace(0, 1, 26):
+        # a loose jacket: it bags at the waist and pulls across the back
+        fold = lambda a: 1 + .035 * math.sin(a * 3 + t * 21) * math.sin(t * math.pi) + .025 * math.sin(a * 5 - t * 33) * math.sin(t * math.pi)
+        torso.append([(float(x3(t)) + float(d3(t)) * fold(a) * math.cos(a), float(w3(t)) * fold(a) * math.sin(a), lerp(.80, 1.36, t)) for a in np.linspace(0, 2 * math.pi, 28, endpoint=False)])
     R.append(outward(loft(torso, 'cloth', 70)))
     for s in (1, -1):
         R.append(limb([(-.37, s * .175, 1.27), (-.27, s * .27, 1.08), (-.05, s * .30, 1.02), (.12, s * .315, 1.01)], [.062, .052, .042, .034], 'cloth' if s else 'cloth'))
         R.append(limb([(-.40, s * .09, .85), (-.12, s * .135, .84), (.10, s * .13, .78), (.13, s * .12, .52), (.12, s * .115, .33)], [.095, .088, .070, .055, .042], 'ink'))
         R.append(blob([(.04, .03, .31, .03, 1, s * .115), (.10, .045, .31, .04, .9, s * .115), (.22, .045, .30, .03, .9, s * .12), (.30, .02, .29, .015, 1, s * .12)], 'plastic'))
-    R.append(tube([(-.325, 0, 1.33), (-.30, 0, 1.45)], .052, 'caliper', 10))
-    hel = blob([(-.43, .04, 1.56, .05, 1), (-.39, .105, 1.565, .105, 1), (-.29, .132, 1.57, .132, 1), (-.19, .118, 1.565, .115, 1), (-.155, .06, 1.56, .06, 1)], 'gloss', 3, 12)
+    R.append(tube([(-.325, 0, 1.33), (-.30, 0, 1.45)], .052, 'skin', 10))
+    hel = blob([(-.43, .04, 1.56, .05, 1), (-.39, .105, 1.565, .105, 1), (-.29, .132, 1.57, .132, 1), (-.19, .118, 1.565, .115, 1), (-.155, .06, 1.56, .06, 1)], 'helmet', 3, 12)
     R.append(hel)
-    R.append(blob([(-.26, .085, 1.475, .06, 1), (-.21, .085, 1.485, .07, 1), (-.175, .06, 1.48, .05, 1), (-.165, .02, 1.48, .02, 1)], 'caliper', 2))
+    R.append(blob([(-.26, .085, 1.475, .06, 1), (-.21, .085, 1.485, .07, 1), (-.175, .06, 1.48, .05, 1), (-.165, .02, 1.48, .02, 1)], 'skin', 2))
+    # goggles pushed up, hands on the bars
+    R.append(blob([(-.175, .085, 1.60, .022, .8), (-.155, .075, 1.60, .026, .8), (-.148, .05, 1.60, .018, .8)], 'lens', 2))
+    for s in (1, -1): R.append(blob([(.085, .018, 1.01, .02, 1, s * .318), (.12, .034, 1.015, .026, 1, s * .318), (.165, .032, 1.015, .026, 1, s * .32), (.19, .015, 1.01, .015, 1, s * .32)], 'skin', 2))
     return join(parts), w, [(.50, 0), (-.60, 0)], join(R)
 
 obs = []

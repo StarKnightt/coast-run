@@ -9,5 +9,6 @@ export function metered(into, car, eye) {
   const s = car.s, low = 1 - smoothstep(4, 14, eye.y - car.pos.y);
   const inside = smoothstep(TUNNEL.s0 - 2, TUNNEL.s0 + 46, s) * (1 - smoothstep(TUNNEL.s1 - 4, TUNNEL.s1 + 38, s));
   const street = smoothstep(AT.gate - 18, AT.gate + 16, s) * (1 - smoothstep(AT.quay - 26, AT.quay + 6, s));
-  return open * lerp(1, 2.7, inside) * lerp(1, lerp(1.95, 1.6, smoothstep(0.2, 0.9, into)), clamp(street * low));
+  const shade = clamp(street * low);
+  return { exposure: open * lerp(1, 2.9, inside) * lerp(1, lerp(2.45, 2.1, smoothstep(0.2, 0.9, into)), shade), fill: lerp(0.25, 1.1, Math.max(shade, inside * 0.7, street * 0.8)) };
 }

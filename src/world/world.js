@@ -18,6 +18,7 @@ import { buildBirds } from '../life/birds.js';
 import { rng } from '../core/math.js';
 import { buildTerrain, buildCoastMap } from './terrain.js';
 import { buildRoad } from '../road/road.js';
+import { AT } from '../road/path.js';
 import { Probe } from '../car/probe.js';
 import { Car } from '../car/car.js';
 import { Traffic } from '../car/traffic.js';
@@ -122,6 +123,9 @@ export class World {
     for (const p of this.plants) if (p.reach) p.visible = p.boundingSphere.distanceToPoint(camera.position) < p.reach;
     this.boats.update(t, this.ocean.wakes);
     this.people.update(t, car.pos);
+    // the engine coming into the square puts up the pigeons
+    if (live === null) this.birds.film(t, 20.3);
+    else if (car.s > AT.square - 36 && car.s < AT.squareOut && Math.abs(car.v) > 9) this.birds.startle(t);
     this.birds.update(t);
     this.sim.update(t);
     this.sky.update(camera);

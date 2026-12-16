@@ -34,7 +34,7 @@ G = dict(
     zs=[.395, .490, .620, .735, .777, .755, .730, .735, .752, .775, .815, .874, .898, .870, .836, .850],
     yw=[.86, .915, .945, .962, .970, .960, .938, .922, .920, .938, .967, .990, .996, .973, .922, .845],
     zw=[.350, .420, .515, .59, .62, .61, .60, .60, .61, .63, .65, .675, .69, .685, .69, .715],
-    ym=[.86, .92, .95, .965, .97, .950, .900, .862, .858, .880, .930, .977, .989, .965, .908, .825],
+    ym=[.86, .92, .95, .965, .97, .955, .925, .903, .900, .916, .948, .980, .989, .965, .908, .825],
     zm=[.285, .325, .380, .42, .43, .43, .43, .43, .435, .445, .46, .475, .49, .51, .54, .575],
     yl=[.845, .905, .94, .957, .962, .957, .948, .942, .947, .960, .972, .982, .985, .960, .900, .810],
     zl=[.215, .235, .255, .265, .27, .262, .25, .243, .243, .25, .265, .285, .30, .335, .39, .44],
@@ -124,8 +124,8 @@ def shape(p, n):
     o += .007 * np.exp(-((np.abs(y) - ridge) / .045) ** 2) * up * smoothstep(.8, 1.0, x) * smoothstep(2.25, 2.0, x)
     # a crease that rises along the door into the intake
     line = .395 + .10 * clamp((.95 - x) / 1.5) ** 1.4
-    o += .010 * np.exp(-np.abs((z - line) / .022) ** 1.6) * side * smoothstep(1.0, .7, x) * smoothstep(-.72, -.5, x)
-    o -= .016 * np.exp(-((z - line - .085) / .055) ** 2) * side * smoothstep(.95, .4, x) * smoothstep(-.75, -.4, x)
+    o += .0055 * np.exp(-np.abs((z - line) / .030) ** 1.7) * side * smoothstep(1.0, .7, x) * smoothstep(-.72, -.5, x)
+    o -= .0065 * np.exp(-((z - line - .085) / .060) ** 2) * side * smoothstep(.95, .4, x) * smoothstep(-.75, -.4, x)
     return o
 body.bend(shape)
 
@@ -178,11 +178,19 @@ body.region(under, 'yz', tailpart, 'plastic', sharp=(5, 6, 7, 8))
 door = [(.70, .770), (.735, .60), (.715, .42), (.655, .262), (.50, .215), (-.10, .212), (-.28, .235), (-.40, .37), (-.425, .52), (-.395, .66), (-.32, .80)]
 body.seam(door, 'xz', left, sharp=())
 body.seam([(1.02, .83), (.985, .62), (.975, .40), (.985, .20)], 'xz', left, .0034)
-body.seam([(1.735, .655), (1.93, .575), (2.02, .46), (2.03, .36)], 'xz', lambda c, n: left(c, n) & (c[:, 0] > 1.6), .0034)
+body.seam([(1.735, .655), (1.93, .575), (2.02, .46), (2.035, .34), (2.04, .24)], 'xz', lambda c, n: left(c, n) & (c[:, 0] > 1.6), .0034)
 bonnet = [(1.04, .0), (1.03, .30), (.985, .55), (1.06, .625), (1.40, .640), (1.62, .650), (1.76, .600), (1.945, .440), (2.085, .24), (2.125, .0)]
 body.seam(bonnet, 'xy', lambda c, n: n[:, 2] > .4, .0038)
 body.seam([(-.43, .80), (-.62, .842), (-.95, .86), (-1.35, .86), (-1.75, .83), (-2.02, .78)], 'xy', lambda c, n: above(c, n) & (c[:, 1] > .5) & (c[:, 0] < -.40), .0034)
 body.seam([(-1.665, .62), (-1.80, .66), (-1.93, .70), (-2.06, .715)], 'xz', lambda c, n: left(c, n) & (c[:, 0] < -1.6), .0034)
+# a flush handle behind the window's end
+body.region([(-.16, .690), (-.315, .712), (-.322, .690), (-.165, .668)], 'xz', left, 'gloss', sharp=(0, 1, 2, 3))
+# under the glass the metal is black, and open where people sit
+roofed = lambda c, n: n[:, 2] > .3
+body.region([(1.07, 0), (1.01, .27), (.87, .50), (.64, .715), (.30, .732), (-.15, .722), (-.45, .700), (-.80, .650), (-1.15, .580), (-1.50, .495), (-1.72, .41), (-1.74, 0), (-1.74, -.2), (1.07, -.2)], 'xy', roofed, 'plastic', sharp=(0, 11))
+hole = body.region([(.97, 0), (.91, .27), (.79, .47), (.64, .61), (.40, .655), (-.10, .655), (-.30, .64), (-.30, 0), (-.30, -.2), (.97, -.2)], 'xy', roofed, sharp=(0, 6, 7))
+body.press(hole, lambda p: np.column_stack([np.zeros(len(p)), np.zeros(len(p)), .21 - p[:, 2]]), side='trim', floor='trim')
+body.drop([f for f in body.bm.faces if f[body.wall] and all(abs(v.co.y) < 1e-5 for v in f.verts)])
 # bare dark strip along the bottom edge
 for f in body.bm.faces:
     c = f.calc_center_median()
@@ -264,7 +272,63 @@ for i, x in enumerate((-.66, -.80, -.94, -1.08, -1.22)):
         za, zb = over(a, y) + .004, over(b, y) + .030 * (1 - (abs(y) / w) ** 8) + .004
         rings.append([(a, y, za - .006), (a, y, za), (b, y, zb), (b, y, zb - .007)])
     parts.append(outward(loft(rings, 'gloss', 25)))
-parts.append(glasshouse)
+pane = MAT['glass']
+parts.append(only(glasshouse, lambda M: M != pane))
+glass = only(glasshouse, lambda M: M == pane)
+# its lining, seen from inside
+P, Fc, N, M = parts[-1]
+parts.append((P - np.array([0, 0, .004]), Fc[:, ::-1], -N[:, ::-1], np.full(len(Fc), MAT['trim'])))
+
+# ---------------------------------------------------------------- the cabin
+say('cabin')
+# the wall behind the seats, cut to the shape of the roof over it
+P = glasshouse[0][np.abs(glasshouse[0][:, 0] + .325) < .05]
+edge = []
+for z in np.linspace(P[:, 2].min() + .02, P[:, 2].max() - .03, 14):
+    near = P[np.abs(P[:, 2] - z) < .03]
+    if len(near): edge.append((near[:, 1].max() - .025, z))
+outline = [(-.325, .60, .30)] + [(-.325, min(y, .62), z - .02) for y, z in edge]
+outline = outline + [(x, -y, z) for x, y, z in outline[::-1]]
+parts.append(outward(loft([outline, [(x - .02, y, z) for x, y, z in outline]], 'trim', 30)))
+# the dash: one soft roll across, a hood over the dials, a small screen
+parts.append(outward(loft([[(x - .05 * (y / .64) ** 2, y, z) for x, z in ((.505, .66), (.470, .725), (.478, .768), (.520, .790), (.70, .794), (.93, .765), (.97, .60), (.60, .52))] for y in np.linspace(-.64, .64, 21)], 'trim', 50)))
+parts.append(outward(loft([[(.42 + .16 * f, .37 + w * math.cos(a), .775 + .055 * (1 - .4 * f) * max(0, math.sin(a)) ** .7 - (.02 if math.sin(a) < 0 else 0)) for a in np.linspace(0, 2 * math.pi, 20, endpoint=False)] for f, w in ((0, .165), (.5, .17), (1, .15))], 'plastic', 50)))
+parts.append(box(.452, 0, .735, .012, .26, .15, 'lens', .004))
+axis_, up_ = np.array([-.93, 0, .37]), np.array([.37, 0, .93])
+hub_ = np.array([.335, .37, .745])
+ring_ = [hub_ + .172 * (math.cos(t) * np.array([0, 1, 0]) + math.sin(t) * up_ * (1 if math.sin(t) > -.6 else .93)) for t in np.linspace(0, 2 * math.pi, 41)]
+parts.append(tube(ring_, .0155, 'plastic', 10))
+for t in (0, math.pi, -math.pi / 2): parts.append(tube([hub_ - axis_ * .02, hub_ + .165 * (math.cos(t) * np.array([0, 1, 0]) + math.sin(t) * up_)], [.026, .012], 'plastic', 8))
+parts.append(tube([hub_, hub_ - axis_ * .22], .03, 'plastic', 10))
+# two shells with tan leather, the backs narrowing to a headrest
+for y0 in (.37, -.37):
+    rings = []
+    for t in np.linspace(0, 1, 22):
+        z, x = lerp(.30, 1.005, t), lerp(-.015, -.215, t ** .9)
+        w = float(curve([0, .35, .62, .74, .80, .93, 1], [.225, .250, .245, .190, .125, .118, .060])(t))
+        d = float(curve([0, .5, .78, .9, 1], [.060, .052, .040, .042, .018])(t))
+        wrap = float(curve([0, .3, .65, .8, 1], [.05, .085, .06, .015, 0])(t))
+        rings.append([(x + d * math.copysign(abs(math.sin(a)) ** .7, math.sin(a)) + wrap * abs(math.cos(a)) ** 3, y0 + w * math.copysign(abs(math.cos(a)) ** .75, math.cos(a)), z) for a in np.linspace(0, 2 * math.pi, 26, endpoint=False)])
+    parts.append(outward(loft(rings, 'cloth', 60)))
+    parts.append(box(.16, y0, .335, .46, .45, .15, 'cloth', .05))
+# someone at the wheel, in a dark jacket
+def ball(c, r, mat, n=14):
+    c, r = np.array(c), np.array(r)
+    return outward(loft([[c + r * np.array([math.sin(b) * math.cos(a), math.sin(b) * math.sin(a), math.cos(b)]) for a in np.linspace(0, 2 * math.pi, n * 2, endpoint=False)] for b in np.linspace(.04, math.pi - .04, n)], mat, 80))
+keys = np.array([(.42, .165, .115, .02), (.55, .160, .115, -.02), (.70, .190, .120, -.055), (.79, .205, .100, -.070), (.835, .150, .080, -.072), (.868, .062, .058, -.066)])
+ks = [curve(keys[:, 0], keys[:, k]) for k in (1, 2, 3)]
+parts.append(outward(loft([[(float(ks[2](z)) + float(ks[1](z)) * math.cos(a), .37 + float(ks[0](z)) * math.sin(a), z) for a in np.linspace(0, 2 * math.pi, 24, endpoint=False)] for z in np.linspace(.42, .868, 18)], 'shirt', 70)))
+parts.append(tube([(-.066, .37, .85), (-.050, .37, .92)], .050, 'skin', 12))
+parts.append(ball((-.035, .37, .972), (.092, .071, .108), 'skin'))
+parts.append(ball((-.055, .37, .990), (.092, .079, .100), 'plastic'))
+parts.append(box(.052, .37, .985, .014, .130, .034, 'lens', .006))
+for s in (1, -1):
+    parts.append(limb([(-.07, .37 + s * .185, .785), (.06, .37 + s * .235, .64), (.18, .37 + s * .215, .68), (.315, .37 + s * .172, .775)], [.056, .050, .042, .030], 'shirt'))
+    parts.append(ball((.335, .37 + s * .172, .785), (.034, .026, .040), 'skin', 8))
+# the engine under its window: two long covers and the pipes between them
+for s in (1, -1):
+    parts.append(outward(loft([[(x, s * .155 + .075 * math.cos(a), .945 + .045 * math.sin(a) - .05 * ((x + .45) / -.8)) for a in np.linspace(0, 2 * math.pi, 16, endpoint=False)] for x in np.linspace(-.46, -1.22, 4)], 'caliper', 60)))
+for k in range(5): parts.append(tube([(-.52 - k * .155, -.15, .975 - .01 * k), (-.52 - k * .155, 0, 1.005 - .01 * k), (-.52 - k * .155, .15, .975 - .01 * k)], .022, 'metal', 10))
 
 # ---------------------------------------------------------------- 4 what is bolted on
 say('trim')
@@ -289,7 +353,7 @@ for s in (1, -1):
     parts.append(outward(loft(rings, 'gloss', 40)))
     # wheel wells
     for ax, rz, R in ((AXLE_F, RF, ARCH_F), (AXLE_R, RR, ARCH_R)):
-        P, Fc, N, M = lathe([[R + .010, .965 if ax < 0 else .94], [R - .004, .70], [R - .02, .655], [.08, .645]], 'plastic', 48, 40, arc=(-.35, math.pi + .35))
+        P, Fc, N, M = lathe([[R + .010, .965 if ax < 0 else .94], [R - .004, .70], [R - .02, .655], [.08, .645]], 'plastic', 56, 40, arc=(-.62, math.pi + .62))
         n = (N * np.array([1, 0, 1]) * (P[Fc] - np.array([0, 0, 0]))).sum(2).mean()
         well = (P, Fc, N, M) if n < 0 else (P, Fc[:, ::-1], -N[:, ::-1], M)
         well = moved(well, None, (ax, 0, rz))
@@ -313,7 +377,7 @@ for s in (1, -1):
     parts.append(strip(line, .0065, 'tail', .030))
     parts.append(strip(round_line([(.42, .750), (.56, .745), (.64, .733)], False, 8), .013, 'tail', .018))
     # exhausts, high and close together
-    pipe = lathe([[.030, .06], [.040, .0], [.044, -.004], [.047, .0], [.047, .16]], ['metal', 'metal', 'metal', 'metal'], 36, 40)
+    pipe = lathe([[.030, .06], [.042, .0], [.048, -.005], [.053, .0], [.053, .16]], ['metal', 'chrome', 'chrome', 'chrome'], 36, 40)
     pipe = moved(pipe, rot('z', -math.pi / 2))
     P, Fc, N, M = pipe
     parts.append((P + np.array([-2.135, s * .135, .668]), Fc, N, M))
@@ -346,7 +410,10 @@ def wheel(R, rim, width, n=20 if QUICK else 80):
     prof = [[rim - .004, -w * .80], [rim + .010, -w * .90], [lerp(rim, R, .45), -w * 1.0], [lerp(rim, R, .78), -w * .985], [R - .012, -w * .90], [R - .002, -w * .78]]
     for y in (-.52, -.18, .18, .52): prof += groove(y * w)
     prof += [[R - .002, w * .78], [R - .012, w * .90], [lerp(rim, R, .78), w * .985], [lerp(rim, R, .45), w * 1.0], [rim + .012, w * .92], [rim - .004, w * .84]]
-    o.append(lathe(prof, 'tyre', n, 32))
+    P, Fc, N, M = lathe(prof, 'tyre', n, 32)
+    # its profile runs from the inner bead round to the outer one, so it has to be turned to face out
+    facing = (N[:, 0] * (P[Fc[:, 0]] * np.array([1, 0, 1]))).sum(1).mean()
+    o.append((P, Fc, N, M) if facing > 0 else (P, Fc[:, ::-1], -N[:, ::-1], M))
     # the barrel, its lip standing just proud of the tyre's bead
     o.append(lathe([[rim - .004, -w * .82], [rim - .016, -w * .78], [rim - .034, -w * .55], [rim - .040, w * .30], [rim - .030, w * .66], [rim - .014, w * .80], [rim - .011, w * .905], [rim + .001, w * .93], [rim + .005, w * .90], [rim + .003, w * .80]], 'rim', n, 40))
     # ten arms in five pairs, each pair leaving the hub as one
@@ -388,12 +455,12 @@ def caliper(dr):
 front_wheel, front_arms, drf = wheel(RF, .258, .255)
 rear_wheel, rear_arms, drr = wheel(RR, .270, .325)
 
-obs = [to_object('body', car), to_object('wheel_front', front_wheel, (AXLE_F, .83, RF)), to_object('wheel_rear', rear_wheel, (AXLE_R, .815, RR)),
+obs = [to_object('body', car), to_object('glass', glass), to_object('wheel_front', front_wheel, (AXLE_F, .83, RF)), to_object('wheel_rear', rear_wheel, (AXLE_R, .815, RR)),
        to_object('arms_front', front_arms, (AXLE_F, .83, RF)), to_object('arms_rear', rear_arms, (AXLE_R, .815, RR)),
        to_object('caliper_front', moved(caliper(drf), rot('y', math.pi)), (AXLE_F, .83, RF)), to_object('caliper_rear', caliper(drr), (AXLE_R, .815, RR))]
 # the other side's wheels, for the pictures and the shade only
 others = []
-for ob in obs[1:]:
+for ob in obs[2:]:
     me = ob.data.copy()
     o2 = bpy.data.objects.new(ob.name + '_r', me)
     o2.location = (ob.location.x, -ob.location.y, ob.location.z)
@@ -412,6 +479,11 @@ if PREVIEW:
     photograph(obs + others, PREVIEW, V_, samples=48 if QUICK else 96)
 if not QUICK or '--bake' in args:
     if not PREVIEW: dress(obs + others)
-    bake(obs)
+    # the panes let light into the cabin
+    obs[1].hide_render = True
+    bake([o for o in obs if o.name != 'glass'])
+    obs[1].hide_render = False
+    a = obs[1].data.attributes.new('_AO', 'FLOAT', 'CORNER')
+    a.data.foreach_set('value', np.ones(len(obs[1].data.loops), np.float32))
     for o in others: bpy.data.objects.remove(o)
     export(obs, OUT)

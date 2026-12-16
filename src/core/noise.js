@@ -37,7 +37,7 @@ export function makeNoise3D(size = 64) {
     return 1 - Math.min(1, Math.sqrt(best));
   };
 
-  const data = new Uint8Array(size * size * size * 4);
+  const data = new Uint16Array(size * size * size * 4), half = THREE.DataUtils.toHalfFloat;
   let o = 0;
   for (let z = 0; z < size; z++) {
     for (let y = 0; y < size; y++) {
@@ -49,15 +49,16 @@ export function makeNoise3D(size = 64) {
         const wf = w1 * 0.6 + w2 * 0.28 + w3 * 0.12;
         const billow = Math.max(0, Math.min(1, (fbm - (1 - wf) * 0.75) / (1 - (1 - wf) * 0.75) * 1.25));
         const fine = value(u * 16 + 3.7, v * 16 + 1.1, w * 16 + 9.3, 16) * 0.6 + value(u * 32, v * 32, w * 32, 32) * 0.4;
-        data[o++] = billow * 255;
-        data[o++] = (w2 * 0.6 + w3 * 0.4) * 255;
-        data[o++] = fbm * 255;
-        data[o++] = fine * 255;
+        data[o++] = half(billow);
+        data[o++] = half((w2 * 0.6 + w3 * 0.4));
+        data[o++] = half(fbm);
+        data[o++] = half(fine);
       }
     }
   }
   const t = new THREE.Data3DTexture(data, size, size, size);
   t.format = THREE.RGBAFormat;
+  t.type = THREE.HalfFloatType;
   t.minFilter = t.magFilter = THREE.LinearFilter;
   t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping;
   t.needsUpdate = true;
@@ -181,8 +182,9 @@ export function makeFoamTexture(renderer, size = 1024) {
 }
 
 /** RGBA: r = fbm, g = ridged, b = cell borders (low on the lines), a = fine fbm. */
+// half floats: with 256 levels the slopes taken from it come out as contour lines
 export function makeNoise2D(renderer, size = 1024) {
-  const rt = makeTarget(size, size, { type: THREE.UnsignedByteType, mips: true, wrap: THREE.RepeatWrapping, aniso: 8 });
+  const rt = makeTarget(size, size, { mips: true, wrap: THREE.RepeatWrapping, aniso: 8 });
   runPass(renderer, makePass(gen2D({ p: screenCoordinate.xy, size })), rt);
   renderer.setRenderTarget(null);
   return rt.texture;

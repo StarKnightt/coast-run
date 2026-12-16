@@ -33,10 +33,10 @@ function window_(m, rand, x, y, s) {
   // drawn on the plane z = 0, facing +z
   const { shutter, frame } = s, w = s.w * (0.93 + rand() * 0.14), h = s.h;
   if (s.band) m.slab(x, y - 0.17, 0.008, w + 0.36, h + 0.36, 0.016, s.band, MAT.plaster);
-  if (s.trim) m.slab(x, y - 0.1, 0.02, w + 0.26, h + 0.24, 0.07, frame, MAT.stone);
+  if (s.trim) m.slab(x, y - 0.1, 0.02, w + 0.26, h + 0.24, 0.07, frame, MAT.dressed);
   pane(m, x, y, s.trim ? 0.065 : 0.025, w, h);
-  m.slab(x, y - 0.11, 0.075, w + 0.22, 0.065, 0.17, frame, MAT.stone, true);
-  if (s.lintel) m.slab(x, y + h + 0.04, 0.04, w + 0.3, 0.13, 0.09, frame, MAT.stone, true);
+  m.slab(x, y - 0.11, 0.075, w + 0.22, 0.065, 0.17, frame, MAT.dressed, true);
+  if (s.lintel) m.slab(x, y + h + 0.04, 0.04, w + 0.3, 0.13, 0.09, frame, MAT.dressed, true);
   if (shutter) {
     // the afternoon sun is on them: many are shut, some half shut, the rest folded back against the wall
     const mode = rand(), c = tone(shutter, 0.9 + rand() * 0.2);
@@ -64,7 +64,7 @@ function chimney(m, rand, x, z, base, top, wall) {
   const cw = 0.42 + rand() * 0.34;
   m.box(x, base, z, cw, top - base, cw * 0.85, tone(wall, 0.85), MAT.plaster);
   m.box(x, top, z, cw + 0.18, 0.1, cw * 0.85 + 0.18, [0.4, 0.17, 0.08], MAT.tile);
-  if (rand() < 0.6) m.lathe(x, z, [[0.14, top + 0.1], [0.1, top + 0.5], [0.15, top + 0.52], [0.01, top + 0.5]], 7, [0.45, 0.18, 0.08], MAT.stone);
+  if (rand() < 0.6) m.lathe(x, z, [[0.14, top + 0.1], [0.1, top + 0.5], [0.15, top + 0.52], [0.01, top + 0.5]], 7, [0.45, 0.18, 0.08], MAT.dressed);
 }
 
 function tiledRoof(m, rand, w, d, h, wall, roof, hip, age) {
@@ -99,7 +99,7 @@ function tiledRoof(m, rand, w, d, h, wall, roof, hip, age) {
       if (rand() < 0.06) continue;
       const lip = z + Math.sign(z) * rand() * 0.015, ty = y - 0.11 + (rand() - 0.5) * 0.02;
       const tip = [[x - 0.11, ty, lip], [x + 0.11, ty, lip], [x + 0.07, ty + 0.13, lip], [x - 0.07, ty + 0.13, lip]];
-      m.face(z > 0 ? tip : tip.reverse(), tone(roof, 0.6 + rand() * 0.7), MAT.stone);
+      m.face(z > 0 ? tip : tip.reverse(), tone(roof, 0.6 + rand() * 0.7), MAT.dressed);
     }
   }
   // ridge tiles, each bedded a little crooked
@@ -107,7 +107,7 @@ function tiledRoof(m, rand, w, d, h, wall, roof, hip, age) {
   for (let k = 0; k <= along; k++) {
     const s = (k / along) * SEG, i = Math.min(SEG - 1, Math.floor(s));
     const p = ridge(i), q = ridge(i + 1);
-    m.box(p[0] + (q[0] - p[0]) * (s - i), p[1] + (q[1] - p[1]) * (s - i) - 0.05 + (rand() - 0.5) * 0.05, (rand() - 0.5) * 0.05, 0.64, 0.16, 0.28, tone(roof, 0.8 + rand() * 0.6), MAT.stone);
+    m.box(p[0] + (q[0] - p[0]) * (s - i), p[1] + (q[1] - p[1]) * (s - i) - 0.05 + (rand() - 0.5) * 0.05, (rand() - 0.5) * 0.05, 0.64, 0.16, 0.28, tone(roof, 0.8 + rand() * 0.6), MAT.dressed);
   }
   const count = rand() < 0.8 ? (rand() < 0.35 ? 2 : 1) : 0;
   for (let c = 0; c < count; c++) {
@@ -129,9 +129,9 @@ function gables(m, rand, w, d, h, rise, wall) {
     const x = (rand() - 0.5) * 0.5, y = h - 0.95 + rand() * 0.25, k = rand();
     for (let i = 0; i < 3; i++) m.plate((rand() - 0.5) * d * 0.7, h - 1.9 + rand() * 1.3, 0.008 + i * 0.003, 0.7 + rand() * 1.5, 0.5 + rand() * 0.9, tone(wall, 0.72 + rand() * 0.2), MAT.plaster);
     if (k < 0.75) {
-      m.slab(x, y - 0.08, 0.02, 0.98, 1.22, 0.07, frame, MAT.stone);
+      m.slab(x, y - 0.08, 0.02, 0.98, 1.22, 0.07, frame, MAT.dressed);
       pane(m, x, y, 0.065, 0.72, 1.02);
-      m.slab(x, y - 0.1, 0.08, 1.05, 0.06, 0.17, frame, MAT.stone, true);
+      m.slab(x, y - 0.1, 0.08, 1.05, 0.06, 0.17, frame, MAT.dressed, true);
       if (rand() < 0.6) for (const q of [-1, 1]) leaf(m, x + q * 0.56, y, 0.07, 0.36, 1.02, 0.045, shut);
     } else for (const q of [-0.5, 0.5]) m.slab(x + q, y + 0.5, 0.02, 0.26, 0.36, 0.05, tone(wall, 0.35), MAT.metal);
     if (rand() < 0.3) for (const q of [-1, 1]) m.rod([x + 1.6 - q * 0.12, h - 0.32, 0.03], [x + 1.6 + q * 0.12, h - 0.08, 0.03], 0.03, IRON, MAT.metal);
@@ -144,7 +144,7 @@ function flatRoof(m, rand, w, d, h, wall, quiet) {
   const ph = 0.45 + rand() * 0.4;
   for (const [x, z, bw, bd] of [[0, d / 2 - 0.1, w, 0.2], [0, -d / 2 + 0.1, w, 0.2], [w / 2 - 0.1, 0, 0.2, d], [-w / 2 + 0.1, 0, 0.2, d]]) {
     m.box(x, h - 0.1, z, bw, ph, bd, wall, MAT.plaster);
-    m.box(x, h - 0.1 + ph, z, bw + 0.1, 0.08, bd + 0.1, STONE, MAT.stone);
+    m.box(x, h - 0.1 + ph, z, bw + 0.1, 0.08, bd + 0.1, STONE, MAT.dressed);
   }
   if (rand() < 0.55) {
     // vine pergola
@@ -196,8 +196,8 @@ function aerial(m, rand, x, y, z) {
 }
 
 function balcony(m, rand, bx, by, bw, spec) {
-  m.slab(bx, by, 0.5, bw, 0.13, 1.0, spec.frame, MAT.stone, true);
-  for (const s of [-1, 1]) m.slab(bx + (s * bw) / 2.6, by - 0.28, 0.25, 0.14, 0.28, 0.5, spec.frame, MAT.stone, true);
+  m.slab(bx, by, 0.5, bw, 0.13, 1.0, spec.frame, MAT.dressed, true);
+  for (const s of [-1, 1]) m.slab(bx + (s * bw) / 2.6, by - 0.28, 0.25, 0.14, 0.28, 0.5, spec.frame, MAT.dressed, true);
   // wrought iron: a bar at the foot, a rail on top, round uprights all the way along the front and both ends
   const L = bx - bw / 2 + 0.03, R = bx + bw / 2 - 0.03, F = 0.95, lo = by + 0.2, hi = by + 1.06;
   for (const [y, t] of [[lo, 0.03], [hi, 0.05]]) {
@@ -255,8 +255,8 @@ export function house(m, shared, o) {
   const band = rand();
   if (band < 0.3) m.slab(0, -0.2, front, w + 0.06, ground + 0.1, 0.1, tone(STONE, 0.75 + rand() * 0.45), MAT.stone);
   else if (band < 0.5) m.slab(0, -0.2, front, w + 0.04, 0.9 + rand() * 0.5, 0.08, tone(wall, 0.6), MAT.plaster);
-  if (rand() < 0.4) m.slab(0, ground + 0.02, front, w + 0.08, 0.16, 0.18, spec.frame, MAT.stone, true);
-  if (rand() < 0.65) m.slab(0, h - 0.36, front, w + 0.12, 0.24, 0.3, spec.frame, MAT.stone, true);
+  if (rand() < 0.4) m.slab(0, ground + 0.02, front, w + 0.08, 0.16, 0.18, spec.frame, MAT.dressed, true);
+  if (rand() < 0.65) m.slab(0, h - 0.36, front, w + 0.12, 0.24, 0.3, spec.frame, MAT.dressed, true);
 
   if (style === 'flat') {
     flatRoof(m, rand, w, d, h, wall, quiet);
@@ -297,13 +297,13 @@ export function house(m, shared, o) {
           m.push([0, 0, proud]);
           if (c === door) {
             const dc = tone(spec.shutter || [0.16, 0.085, 0.04], 0.6 + rand() * 0.7);
-            m.slab(wx, 0, 0.03, 1.5, 2.6, 0.12, spec.frame, MAT.stone);
+            m.slab(wx, 0, 0.03, 1.5, 2.6, 0.12, spec.frame, MAT.dressed);
             m.plate(wx, 0, 0.1, 1.1, 2.35, dc, MAT.wood);
-            m.slab(wx, -0.3, 0.3, 1.6, 0.42, 0.6, STONE, MAT.stone);
+            m.slab(wx, -0.3, 0.3, 1.6, 0.42, 0.6, STONE, MAT.dressed);
             if (detail > 0.5 && rand() < 0.6) pot(m, rand, wx + (rand() < 0.5 ? -1 : 1), 0, 0.35, 0.8 + rand() * 0.7);
           } else if (shop) {
             // an arch or a wide shop front, dark inside
-            m.slab(wx, 0, 0.02, pitch * 0.8, 2.85, 0.1, spec.frame, MAT.stone);
+            m.slab(wx, 0, 0.02, pitch * 0.8, 2.85, 0.1, spec.frame, MAT.dressed);
             m.plate(wx, 0, 0.08, pitch * 0.68, 2.6, [0.028, 0.022, 0.018], MAT.cloth);
             if (rand() < 0.7) awning(m, rand, wx, 3.15, pitch * 0.86);
           } else if (rand() < 0.75) window_(m, rand, wx, 0.95, { ...spec, w: Math.min(spec.w, pitch * 0.5), h: spec.h * 0.8 });

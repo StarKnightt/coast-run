@@ -30,7 +30,7 @@ export function leaves(m, rand, x, y, z, rx, ry, rz, count, size, tint) {
 
 export function pot(m, rand, x, y, z, s = 1) {
   const clay = tone([0.48, 0.17, 0.065], 0.7 + rand() * 0.6);
-  m.lathe(x, z, [[0.13 * s, y], [0.24 * s, y + 0.38 * s], [0.28 * s, y + 0.42 * s], [0.02, y + 0.4 * s]], 7, clay, MAT.stone);
+  m.lathe(x, z, [[0.13 * s, y], [0.24 * s, y + 0.38 * s], [0.28 * s, y + 0.42 * s], [0.02, y + 0.4 * s]], 12, clay, MAT.dressed);
   leaves(m, rand, x, y + 0.62 * s, z, 0.34 * s, 0.3 * s, 0.34 * s, 11, 0.32 * s, rand() < 0.55 ? pick(rand, BLOOMS) : GREEN);
 }
 
@@ -216,10 +216,15 @@ export function skiff(m, rand, x, y, z, rot, upturned) {
 }
 
 function chair(m, rand, x, y, z, a, color) {
+  // a bistro chair: thin splayed legs, a round seat, a bent hoop for a back
   m.push([x, y, z], a);
-  m.box(0, 0.44, 0, 0.44, 0.06, 0.44, color, MAT.paint);
-  m.box(0, 0.5, -0.2, 0.44, 0.48, 0.05, color, MAT.paint);
-  for (const sx of [-0.18, 0.18]) for (const sz of [-0.18, 0.18]) m.rod([sx, 0, sz], [sx, 0.45, sz], 0.04, IRON, MAT.metal);
+  for (const sx of [-1, 1]) {
+    m.rod([sx * 0.15, 0.45, 0.14], [sx * 0.2, 0, 0.2], 0.024, color, MAT.metal);
+    m.rod([sx * 0.15, 0.45, -0.13], [sx * 0.19, 0, -0.22], 0.024, color, MAT.metal);
+  }
+  m.lathe(0, 0, [[0.01, 0.435], [0.2, 0.44], [0.215, 0.455], [0.2, 0.47], [0.01, 0.462]], 14, color, MAT.metal);
+  const hoop = (q, r, h) => [Math.cos(q) * r, 0.45 + Math.sin(q) * h, -0.15 - Math.sin(q) * 0.085];
+  for (const [r, h] of [[0.185, 0.42], [0.1, 0.33]]) for (let i = 0; i < 7; i++) m.rod(hoop((i / 7) * Math.PI, r, h), hoop(((i + 1) / 7) * Math.PI, r, h), 0.022, color, MAT.metal);
   m.pop();
 }
 
@@ -240,10 +245,13 @@ export function cafe(m, rand, x, y, z) {
   }
   for (let t = 0; t < 2; t++) {
     const tx = x + (t ? 1.2 : -0.9) + (rand() - 0.5) * 0.4, tz = z + (rand() - 0.5) * 1.1;
-    m.rod([tx, y, tz], [tx, y + 0.72, tz], 0.07, IRON, MAT.metal);
-    m.lathe(tx, tz, [[0.42, y + 0.72], [0.42, y + 0.76], [0.01, y + 0.77]], 10, [0.78, 0.76, 0.7], MAT.paint);
-    m.lathe(tx + 0.12, tz, [[0.05, y + 0.77], [0.04, y + 0.98], [0.01, y + 0.99]], 6, [0.2, 0.35, 0.12], MAT.paint);
-    const seat = pick(rand, [[0.76, 0.74, 0.68], [0.04, 0.16, 0.34], [0.4, 0.24, 0.1]]);
+    m.lathe(tx, tz, [[0.23, y], [0.21, y + 0.02], [0.045, y + 0.07], [0.028, y + 0.16], [0.026, y + 0.68], [0.09, y + 0.715]], 12, IRON, MAT.metal);
+    m.lathe(tx, tz, [[0.3, y + 0.715], [0.335, y + 0.72], [0.34, y + 0.735], [0.33, y + 0.745], [0.01, y + 0.746]], 20, pick(rand, [[0.62, 0.6, 0.55], [0.36, 0.2, 0.1], [0.5, 0.5, 0.48]]), MAT.paint);
+    // a bottle, a glass, two cups
+    const on = (dx, dz, profile, color, kind) => m.lathe(tx + dx, tz + dz, profile.map(([r, h]) => [r, y + 0.746 + h]), 10, color, kind);
+    if (rand() < 0.6) on(0.1, -0.07, [[0.037, 0], [0.037, 0.17], [0.014, 0.22], [0.014, 0.29], [0.002, 0.291]], [0.05, 0.11, 0.04], MAT.paint);
+    for (const q of [0.4, 3.4]) on(Math.cos(q + t) * 0.2, Math.sin(q + t) * 0.2, [[0.055, 0.004], [0.02, 0.01], [0.034, 0.055], [0.03, 0.055], [0.002, 0.04]], [0.78, 0.76, 0.7], MAT.paint);
+    const seat = pick(rand, [[0.05, 0.05, 0.048], [0.06, 0.16, 0.2], [0.3, 0.16, 0.07], [0.36, 0.35, 0.31]]);
     for (const s of [-1, 1]) {
       if (rand() < 0.2) continue;
       const cx = tx + s * 0.75, cz = tz + (rand() - 0.5) * 0.4;
@@ -253,9 +261,15 @@ export function cafe(m, rand, x, y, z) {
 }
 
 export function lampPost(m, x, y, z) {
-  m.rod([x, y, z], [x, y + 3.4, z], 0.12, IRON, MAT.metal);
-  m.box(x, y + 3.4, z, 0.3, 0.4, 0.3, [0.12, 0.1, 0.06], MAT.lamp);
-  m.box(x, y + 3.8, z, 0.46, 0.09, 0.46, IRON, MAT.metal);
+  // cast iron: a fluted foot, a thin shaft with two collars, and a six-sided lantern that widens upward under a little roof
+  m.lathe(x, z, [[0.15, y], [0.14, y + 0.12], [0.1, y + 0.2], [0.11, y + 0.5], [0.065, y + 0.62], [0.05, y + 0.7]], 10, IRON, MAT.metal);
+  m.lathe(x, z, [[0.046, y + 0.7], [0.034, y + 2.9], [0.06, y + 2.93], [0.06, y + 2.98], [0.03, y + 3.02], [0.03, y + 3.2], [0.1, y + 3.28]], 8, IRON, MAT.metal);
+  m.lathe(x, z, [[0.085, y + 3.29], [0.155, y + 3.68]], 6, [0.2, 0.15, 0.085], MAT.lamp);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * 6.2832, at = (r, h) => [x + Math.cos(a) * r, y + h, z + Math.sin(a) * r];
+    m.rod(at(0.09, 3.28), at(0.16, 3.69), 0.018, IRON, MAT.metal);
+  }
+  m.lathe(x, z, [[0.155, y + 3.67], [0.2, y + 3.69], [0.13, y + 3.79], [0.06, y + 3.84], [0.055, y + 3.92], [0.015, y + 3.96], [0.004, y + 4.05]], 6, IRON, MAT.metal);
 }
 
 export function stall(m, rand, x, y, z) {
@@ -286,8 +300,14 @@ export function bunting(m, rand, a, b) {
 
 /** A garden tree: fig, lemon or oleander. */
 export function gardenTree(m, rand, x, y, z, big = 1) {
-  const h = (1.6 + rand() * 1.6) * big;
-  m.rod([x, y - 0.5, z], [x + (rand() - 0.5) * 0.5, y + h, z + (rand() - 0.5) * 0.5], 0.16, [0.12, 0.08, 0.045], MAT.wood);
-  const r = (0.9 + rand() * 1.1) * big;
-  leaves(m, rand, x, y + h + r * 0.4, z, r, r * 0.8, r, Math.round(70 * r), 0.55 + 0.15 * big, rand() < 0.2 ? pick(rand, [[0.9, 0.6, 0.02], [0.7, 0.04, 0.2], [0.85, 0.3, 0.02]]) : GREEN);
+  const h = (1.6 + rand() * 1.6) * big, r = (0.9 + rand() * 1.1) * big, bark = [0.12, 0.08, 0.045];
+  const top = [x + (rand() - 0.5) * 0.5, y + h, z + (rand() - 0.5) * 0.5], tint = rand() < 0.12 ? pick(rand, [[0.9, 0.6, 0.02], [0.7, 0.04, 0.2], [0.85, 0.3, 0.02]]) : GREEN;
+  m.rod([x, y - 0.5, z], top, 0.17 * Math.sqrt(big), bark, MAT.wood);
+  // a crown of several rounded masses with gaps between them, each carried by its own limb
+  const n = 4 + ((rand() * 3) | 0);
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * 6.283 + rand(), out = i ? r * (0.35 + rand() * 0.3) : 0, k = r * (0.5 + rand() * 0.2), c = [top[0] + Math.cos(a) * out, top[1] + r * (i ? 0.1 + rand() * 0.55 : 0.75), top[2] + Math.sin(a) * out];
+    m.rod(top, c, 0.07 * Math.sqrt(big), bark, MAT.wood);
+    leaves(m, rand, c[0], c[1], c[2], k, k * 0.8, k, Math.round(52 * k + 26), 0.36 + 0.08 * big, tint);
+  }
 }
