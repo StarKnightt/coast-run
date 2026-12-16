@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.shots/
+.record/
+.film/
+.world-check/
+refs/
+candidates*/
+*.log
+*.blend
+*.blend1
+run-build.ps1
+GO.txt
+# the film itself is too big for GitHub
+media/coast-run-film-x.mp4
+media/coast-run-film-master.mp4

@@ -1,0 +1,7 @@
+{
+  "car": ["red Ferrari F8 Tributo", "red Ferrari 488", "red Lamborghini Huracan"],
+  "carside": ["Ferrari 488 side", "McLaren 720S", "Ferrari 458 Italia side view", "McLaren Artura"],
+  "cliffroad": ["Amalfi Coast road", "Strada statale 163 Amalfitana", "Positano road cliff", "Corniche de l'Esterel road"],
+  "townstreet": ["Vespa street Italy", "Fiat 500 street Italy old town", "Cefalu street", "Bosa street Sardinia houses"],
+  "tunnel": ["Amalfi coast tunnel road", "tunnel road Gorges du Verdon", "road tunnel exit", "Tunnel Furore"]
+}
