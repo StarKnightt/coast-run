@@ -25,6 +25,17 @@ fn mirrored(cube: texture_cube<f32>, s: sampler, wp: vec3f, R: vec3f, lod: f32, 
   }
   return textureSampleLevel(cube, s, vec3f(-d.x, d.yz), lod);
 }
+// the cube through thick fog: light from a whole half of the world
+fn foggy(cube: texture_cube<f32>, s: sampler, d: vec3f, lods: f32) -> vec3f {
+  let t = normalize(cross(d, vec3f(0.31, 0.12, 0.94)));
+  let b = cross(d, t);
+  var c = textureSampleLevel(cube, s, vec3f(-d.x, d.yz), lods - 1.6).rgb * 2.0;
+  for (var i = 0; i < 4; i++) {
+    let q = d + (t * f32((i & 1) * 2 - 1) + b * f32((i >> 1) * 2 - 1)) * 0.62;
+    c += textureSampleLevel(cube, s, vec3f(-q.x, q.yz), lods - 1.6).rgb;
+  }
+  return c / 6.0;
+}
 fn ggx(NoH: f32, rough: f32) -> f32 {
   let a = rough * rough;
   let d = NoH * NoH * (a * a - 1.0) + 1.0;
@@ -64,7 +75,7 @@ fn carShade(wp: vec3f, lp: vec3f, nrm: vec3f, fx: vec4f, cam: vec3f, paint: vec3
     case 7: { alb = vec3f(0.3, 0.006, 0.004); rough = 0.1; coat = 1.0; glow = vec3f(1.0, 0.045, 0.012) * lights.y; }
     case 8: { alb = vec3f(0.42, 0.38, 0.34); rough = 0.28; metal = 1.0; }
     case 9: { alb = vec3f(0.020, 0.019, 0.018); rough = 0.78; }
-    case 10: { alb = vec3f(0.20, 0.20, 0.205); rough = 0.26; metal = 1.0; coat = 0.6; }
+    case 10: { alb = vec3f(0.115, 0.112, 0.110); rough = 0.42; metal = 1.0; coat = 0.35; }
     case 11: { alb = vec3f(0.62, 0.33, 0.012); rough = 0.35; coat = 0.6; }
     case 12: { alb = vec3f(0.002); rough = 1.0; }
     case 13: { alb = vec3f(0.80, 0.80, 0.76); rough = 0.4; }
@@ -76,6 +87,7 @@ fn carShade(wp: vec3f, lp: vec3f, nrm: vec3f, fx: vec4f, cam: vec3f, paint: vec3
     case 20: { alb = vec3f(0.60, 0.56, 0.46); rough = 0.25; coat = 1.0; }
     case 21: { alb = vec3f(0.032, 0.029, 0.027); rough = 0.85; }
     case 22: { alb = vec3f(0.42, 0.46, 0.50); rough = 0.9; }
+    case 23: { alb = vec3f(0.050, 0.048, 0.045); rough = 0.55; }
     default: { alb = vec3f(0.7, 0.2, 0.01); rough = 0.2; coat = 1.0; }
   }
   let close = 1.0 - smoothstep(3.0, 16.0, dist);
@@ -97,7 +109,18 @@ fn carShade(wp: vec3f, lp: vec3f, nrm: vec3f, fx: vec4f, cam: vec3f, paint: vec3
     let a = atan2(lp.y, lp.x);
     let ring = floor(r / 0.021);
     let c = vec2f((fract(a * 28.0 / 6.2832 + ring * 0.37) - 0.5) * 6.2832 / 28.0 * r, (fract(r / 0.021) - 0.5) * 0.021);
-    alb *= mix(1.0, smoothstep(0.0028, 0.0040, length(c)), close * 0.85);
+    alb *= mix(1.0, smoothstep(0.0028, 0.0040, length(c)), close * 0.85 * (1.0 - lights.z));
+  }
+  // tread blocks cut across the tyre; turning fast they run together
+  if (kind == 9) {
+    let r = length(lp.xy);
+    if (r > 0.326) {
+      let s = atan2(lp.y, lp.x) * r + abs(lp.z) * 0.55;
+      let cut = 1.0 - smoothstep(0.0016, 0.0030, abs(fract(s / 0.036) - 0.5) * 0.036);
+      let sipe = 1.0 - smoothstep(0.0004, 0.0012, abs(fract(s / 0.012 + 0.5) - 0.5) * 0.012);
+      alb *= 1.0 - max(cut * 0.85, sipe * 0.45) * close * (1.0 - lights.z);
+    }
+    alb *= 0.8 + 0.5 * textureSampleLevel(nz, sr, vec2f(atan2(lp.y, lp.x) * 0.16, r * 2.0), 0.0).r * (1.0 - lights.z);
   }
   // the road's dust on everything low
   let dirt = textureSample(nz, sr, lp.xz * 0.9 + lp.y * 0.7);
@@ -118,12 +141,15 @@ fn carShade(wp: vec3f, lp: vec3f, nrm: vec3f, fx: vec4f, cam: vec3f, paint: vec3
   let direct = SUNCOL * NoL * sun;
   // the light that comes from everywhere: the same cube, looked at through thick fog
   var amb = mix(GNDAMB * 0.8, SKYAMB, n.y * 0.5 + 0.5) * day;
-  amb = mix(amb, mirrored(cube, cs, wp, n, lods - 2.0, p0, p1, p2, p3, p4, p5).rgb * 1.25 + amb * 0.3, near) * mix(0.15, 1.0, ao);
+  // read straight by direction and very soft: worked out by distance it jumps from one side of the cube to the next
+  amb = mix(amb, foggy(cube, cs, n, lods) * 1.1 + amb * 0.45, near) * mix(0.15, 1.0, ao);
   amb += lampLight(wp) * ao * 0.6;
 
   let F0 = mix(vec3f(0.04), alb, metal);
   var diffuse = alb * (1.0 - metal);
   var out = diffuse * (direct + amb);
+  // paint in the shade is still paint: pigment lit by the whole sky, not a dark mirror
+  if (kind == 0) { out = diffuse * (direct * 0.70 + amb * 2.3); }
   let R = reflect(-V, n);
   // the layer under the lacquer
   let Fb = F0 + (1.0 - F0) * pow(1.0 - VoH, 5.0);
@@ -131,8 +157,8 @@ fn carShade(wp: vec3f, lp: vec3f, nrm: vec3f, fx: vec4f, cam: vec3f, paint: vec3
   if (flake > 0.0) {
     // aluminium flake under the pigment: the red deepens away from the light and flares toward it
     let spark = textureSampleLevel(nz, sr, lp.xz * 23.0 + lp.y * 17.0, 0.0).a;
-    base += direct * paint * 0.7 * min(ggx(NoH, 0.42) * smithV(NoV, max(NoL, 0.001), 0.42), 4.0) * (0.8 + 0.5 * spark * close);
-    base += paint * mirrored(cube, cs, wp, R, 3.6, p0, p1, p2, p3, p4, p5).rgb * 0.42 * ao * near;
+    base += direct * paint * 0.5 * min(ggx(NoH, 0.42) * smithV(NoV, max(NoL, 0.001), 0.42), 4.0) * (0.8 + 0.5 * spark * close);
+    base += paint * foggy(cube, cs, normalize(R + n * 1.5), lods) * 0.35 * ao * near;
     out *= mix(0.72, 1.0, pow(NoV, 0.6));
   }
   out += base;
@@ -254,13 +280,15 @@ fn blurShade(wp: vec3f, lp: vec3f, nrm: vec3f, cam: vec3f, turn: f32, sweep: f32
     cover += (pulse(hi, 2.0 * half, P) - pulse(lo, 2.0 * half, P)) / w;
   }
   cover = clamp(cover, 0.0, 1.0);
-  if (r < 0.064) { cover = 1.0; }
+  // the hub itself, with the cap dark in its middle; close to it the gaps between the arms are too short to see through
+  cover = max(cover, smoothstep(0.105, 0.062, r) * 0.94);
+  let cap = mix(0.16, 1.0, smoothstep(0.030, 0.034, r)) * mix(0.6, 1.0, smoothstep(0.0, 0.010, abs(r - 0.047)));
   let V = normalize(cam - wp);
   let n = normalize(nrm) * sign(dot(normalize(nrm), V));
   let sun = sunAt(wp + n * 0.02, 0.8, smat, smap, sh, wmat, wmap, cmat, cmap);
   let H = normalize(V + SUN);
   let R = reflect(-V, n);
-  var col = vec3f(0.20, 0.20, 0.205) * (SUNCOL * sun * max(dot(n, SUN), 0.0) * (0.25 + 0.6 * ggx(max(dot(n, H), 0.0), 0.5)) + mirrored(cube, cs, wp, normalize(R + n * 0.4), 3.4, p0, p1, p2, p3, p4, p5).rgb * 0.75);
+  var col = vec3f(0.115, 0.112, 0.110) * cap * (SUNCOL * sun * max(dot(n, SUN), 0.0) * (0.25 + 0.6 * ggx(max(dot(n, H), 0.0), 0.5)) + mirrored(cube, cs, wp, normalize(R + n * 0.4), 3.4, p0, p1, p2, p3, p4, p5).rgb * 0.75);
   col = aerial(col, cam, wp);
   return vec4f(col, cover);
 }

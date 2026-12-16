@@ -16,7 +16,7 @@ T0 = time.time()
 say = lambda *a: print(f'[car {time.time() - T0:5.1f}s]', *a, flush=True)
 
 # what each number means to the page's car material (src/car/material.js)
-MAT = dict(paint=0, glass=1, gloss=2, plastic=3, mesh=4, lens=5, head=6, tail=7, metal=8, tyre=9, rim=10, caliper=11, gap=12, plate=13, disc=14, ink=15, chrome=16, cloth=17, amber=18, skin=19, helmet=20, trim=21, shirt=22)
+MAT = dict(paint=0, glass=1, gloss=2, plastic=3, mesh=4, lens=5, head=6, tail=7, metal=8, tyre=9, rim=10, caliper=11, gap=12, plate=13, disc=14, ink=15, chrome=16, cloth=17, amber=18, skin=19, helmet=20, trim=21, shirt=22, sidewall=23)
 
 clamp = lambda v, a=0.0, b=1.0: np.clip(v, a, b)
 lerp = lambda a, b, t: a + (b - a) * t
@@ -463,7 +463,7 @@ LOOK = {  # preview only: colour, roughness, metal, coat, glow
     'head': ((0.9, 0.9, 0.9), 0.2, 0, 1, 6), 'tail': ((0.6, 0.01, 0.005), 0.2, 0, 1, 3), 'metal': ((0.3, 0.28, 0.26), 0.3, 1, 0, 0), 'tyre': ((0.018, 0.018, 0.018), 0.75, 0, 0, 0),
     'rim': ((0.1, 0.1, 0.105), 0.28, 1, 1, 0), 'caliper': ((0.75, 0.42, 0.02), 0.35, 0, 1, 0), 'gap': ((0.002, 0.002, 0.002), 0.9, 0, 0, 0), 'plate': ((0.75, 0.75, 0.72), 0.4, 0, 0, 0),
     'disc': ((0.23, 0.22, 0.21), 0.35, 1, 0, 0), 'ink': ((0.01, 0.01, 0.015), 0.5, 0, 0, 0), 'chrome': ((0.7, 0.7, 0.7), 0.08, 1, 0, 0), 'cloth': ((0.1, 0.06, 0.03), 0.8, 0, 0, 0), 'amber': ((0.8, 0.25, 0.01), 0.2, 0, 1, 0),
-    'skin': ((0.42, 0.25, 0.17), 0.55, 0, 0, 0), 'helmet': ((0.6, 0.57, 0.48), 0.2, 0, 1, 0), 'trim': ((0.03, 0.028, 0.027), 0.8, 0, 0, 0), 'shirt': ((0.42, 0.46, 0.5), 0.85, 0, 0, 0),
+    'skin': ((0.42, 0.25, 0.17), 0.55, 0, 0, 0), 'helmet': ((0.6, 0.57, 0.48), 0.2, 0, 1, 0), 'trim': ((0.03, 0.028, 0.027), 0.8, 0, 0, 0), 'shirt': ((0.42, 0.46, 0.5), 0.85, 0, 0, 0), 'sidewall': ((0.06, 0.058, 0.055), 0.6, 0, 0, 0),
 }
 
 def preview_materials(colors={}):

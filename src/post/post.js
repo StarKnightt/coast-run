@@ -8,8 +8,8 @@ import { makePass, runPass, makeTarget } from '../core/gpu.js';
 const motion = wgslFn(/* wgsl */`
 fn motionBlur(p: vec2f, res: vec2f, src: texture_2d<f32>, s: sampler,
               cam: vec3f, fwd: vec3f, right: vec3f, up: vec3f, tanh: vec2f, prevVP: mat4x4f, amount: f32,
-              air: texture_2d<f32>, ride: f32, rideInv: mat4x4f, rideVP: mat4x4f) -> vec4f {
-  let c = blurred(p, res, src, s, cam, fwd, right, up, tanh, prevVP, amount, ride, rideInv, rideVP);
+              air: texture_2d<f32>, ride: f32, rideInv: mat4x4f, rideVP: mat4x4f, taps: f32) -> vec4f {
+  let c = blurred(p, res, src, s, cam, fwd, right, up, tanh, prevVP, amount, ride, rideInv, rideVP, i32(taps));
   // lay the light in the air over the top
   let v = textureSampleLevel(air, s, p / res, 0.0);
   return vec4f(c.rgb * v.a + v.rgb, c.a);
@@ -21,7 +21,7 @@ fn onCar(wp: vec3f, inv: mat4x4f) -> bool {
 }
 fn blurred(p: vec2f, res: vec2f, src: texture_2d<f32>, s: sampler,
            cam: vec3f, fwd: vec3f, right: vec3f, up: vec3f, tanh: vec2f, prevVP: mat4x4f, amount: f32,
-           ride: f32, rideInv: mat4x4f, rideVP: mat4x4f) -> vec4f {
+           ride: f32, rideInv: mat4x4f, rideVP: mat4x4f, taps: i32) -> vec4f {
   let uv = p / res;
   var c = textureSampleLevel(src, s, uv, 0.0);
   if (amount <= 0.0) { return c; }
@@ -46,7 +46,7 @@ fn blurred(p: vec2f, res: vec2f, src: texture_2d<f32>, s: sampler,
     }
   }
   // whatever is nearer than this smears past its own outline and lies over it like a thin veil
-  let w0 = prevVP * vec4f(cam + dir * min(dist * select(0.6, 1.0, mine), 5.0), 1.0);
+  let w0 = prevVP * vec4f(cam + dir * min(dist * 0.6, 3.2), 1.0);
   var veil = vec4f(0.0);
   if (w0.w > 0.0) {
     var sweep = (uv - vec2f(w0.x / w0.w * 0.5 + 0.5, 0.5 - w0.y / w0.w * 0.5)) * amount;
@@ -55,8 +55,9 @@ fn blurred(p: vec2f, res: vec2f, src: texture_2d<f32>, s: sampler,
     let long = min(sl, 0.12);
     if (long * res.x > 2.5) {
       let k = fract(52.9829189 * fract(dot(p, vec2f(0.06711056, 0.00583715))));
-      for (var i = 0; i < 10; i++) {
-        let at = uv + sweep * ((f32(i) + k) / 10.0 - 0.5);
+      let m = taps * 2 / 3;
+      for (var i = 0; i < m; i++) {
+        let at = uv + sweep * ((f32(i) + k) / f32(m) - 0.5);
         let e = textureSampleLevel(src, s, at, 0.0);
         if (e.a < 1.5 || exp(e.a - 2.0) > min(dist * 0.8, dist - 0.5)) { continue; }
         let nd = vec2f(at.x * 2.0 - 1.0, 1.0 - at.y * 2.0);
@@ -65,7 +66,7 @@ fn blurred(p: vec2f, res: vec2f, src: texture_2d<f32>, s: sampler,
         // does this bit of it really pass over here while the shutter is open?
         let b = prevVP * vec4f(ep, 1.0);
         let run = min(length(at - vec2f(b.x / b.w * 0.5 + 0.5, 0.5 - b.y / b.w * 0.5)) * amount, 0.12);
-        if (b.w > 0.0 && length(at - uv) < run * 0.5) { veil += vec4f(e.rgb, 1.0) * min(long / 10.0 / run, 1.0); }
+        if (b.w > 0.0 && length(at - uv) < run * 0.5) { veil += vec4f(e.rgb, 1.0) * min(long / f32(m) / run, 1.0); }
       }
     }
   }
@@ -79,7 +80,7 @@ fn blurred(p: vec2f, res: vec2f, src: texture_2d<f32>, s: sampler,
   let j = fract(52.9829189 * fract(dot(p, vec2f(0.06711056, 0.00583715))));
   var sum = vec3f(0.0);
   var wsum = 0.0;
-  let n = 16;
+  let n = taps;
   for (var i = 0; i < n; i++) {
     let t = (f32(i) + j) / f32(n) - 0.5;
     let at = uv + v * t;
@@ -87,10 +88,10 @@ fn blurred(p: vec2f, res: vec2f, src: texture_2d<f32>, s: sampler,
     var w = 1.0;
     if (!mine && e.a > 1.5 && exp(e.a - 2.0) < dist * 0.8 - 0.5) { w = 0.0; }
     else if (ride > 0.5 && !mine && e.a > 1.5 && e.a < 6.1) {
-      // the streaks run behind the car, never out of it
+      // the streaks run behind the car, never out of it; what passes in front of it does smear over it
       let nd = vec2f(at.x * 2.0 - 1.0, 1.0 - at.y * 2.0);
       let ep = cam + normalize(fwd + right * nd.x * tanh.x + up * nd.y * tanh.y) * exp(e.a - 2.0);
-      if (onCar(ep, rideInv)) { w = 0.0; }
+      if (exp(e.a - 2.0) < dist && onCar(ep, rideInv)) { w = 0.0; }
     }
     sum += e.rgb * w;
     wsum += w;
@@ -275,7 +276,7 @@ export class Post {
     this.airNode = texture(this.air.hist[0].texture);
     this.motionPass = makePass(motion({
       p: screenCoordinate.xy, res: u.res, src, s: sampler(src), cam: u.cam, fwd: u.fwd, right: u.right, up: u.up,
-      tanh: u.tanh, prevVP: u.prevVP, amount: u.blur, air: this.airNode, ride: u.ride, rideInv: u.rideInv, rideVP: u.rideVP,
+      tanh: u.tanh, prevVP: u.prevVP, amount: u.blur, air: this.airNode, ride: u.ride, rideInv: u.rideInv, rideVP: u.rideVP, taps: config.blurTaps,
     }));
     const input = texture(this.blurred.texture);
 

@@ -14,8 +14,10 @@ export async function loadModel(url) {
   return out;
 }
 
-const RED = [0.175, 0.0055, 0.0072], LEATHER = [0.22, 0.105, 0.045];
-const WHEELS = [['front', FRONT, -0.83, 0.342], ['front', FRONT, 0.83, 0.342], ['rear', REAR, -0.815, 0.356], ['rear', REAR, 0.815, 0.356]];
+const RED = [0.245, 0.0070, 0.0085], LEATHER = [0.22, 0.105, 0.045];
+const WHEELS = [['front', FRONT, -0.812, 0.342], ['front', FRONT, 0.812, 0.342], ['rear', REAR, -0.80, 0.356], ['rear', REAR, 0.80, 0.356]];
+// it sits this much lower on its springs than it was drawn
+const LOW = 0.022;
 // where the arms' faces lie and where they end, from tools/blender/car.py
 const FACE = { front: [0.0893, 0.258], rear: [0.1137, 0.270] };
 
@@ -49,8 +51,8 @@ export class Car {
   /** `car`: a state from film/run or the driver. `shutter`: seconds the camera's shutter is open, for the spokes. */
   update(car, shutter) {
     const m = new THREE.Matrix4(), k = new THREE.Matrix4();
-    this.body.matrix.copy(car.body);
-    this.glass.matrix.copy(car.body);
+    this.body.matrix.copy(car.body).multiply(k.makeTranslation(0, -LOW, 0));
+    this.glass.matrix.copy(this.body.matrix);
     const inv = car.matrix.clone().invert().multiply(car.body);
     const rate = car.spinRate ?? car.v / 0.348, sweep = Math.abs(rate) * shutter, blurred = sweep > 0.035;
     this.turn.value = -car.spin % (Math.PI * 2);
@@ -69,7 +71,7 @@ export class Car {
       w.arms.visible = !blurred;
       w.blur.visible = blurred;
     }
-    this.lights.value.set(9, lerp(1.6, 26, smoothstep(0.02, 0.2, car.brake)), 0, 0);
+    this.lights.value.set(9, lerp(1.6, 26, smoothstep(0.02, 0.2, car.brake)), smoothstep(0.03, 0.22, sweep), 0);
     this.group.updateMatrixWorld(true);
     for (const o of this.meshes) o.matrixWorld.copy(o.matrix);
   }
