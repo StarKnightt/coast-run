@@ -1,4 +1,6 @@
 // The few controls, bound to the markup in index.html.
+import { REDLINE } from '../car/spec.js';
+
 const $ = (id) => document.getElementById(id);
 const ICON = {
   play: '<svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg>',
@@ -6,97 +8,64 @@ const ICON = {
   sound: '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4.500v-15L8 9zm12.200-1.600-1.2 1.200a4.800 4.8 0 0 1 0 6.800l1.2 1.200a6.500 6.500 0 0 0 0-9.2z"/></svg>',
   muted: '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4.500v-15L8 9zm11.600.4-1.2 1.200 1.400 1.4-1.4 1.4 1.200 1.2 1.400-1.4 1.4 1.4 1.200-1.2-1.4-1.4 1.4-1.400-1.200-1.200-1.4 1.400z"/></svg>',
 };
-const SCREENS = ['loading', 'start', 'film', 'free', 'ride'];
+const SCREENS = ['loading', 'start', 'film', 'drive'];
+const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 
 export function createUI() {
-  const bar = $('loading').querySelector('i');
-  const label = $('loading').querySelector('p');
-  const mutes = [...document.querySelectorAll('.mute')];
-  const poster = $('poster');
-  const touch = matchMedia('(pointer: coarse)').matches;
-  let current = 'loading';
-  // "click to steer with the mouse", until the visitor has done it once
-  const SEEN = 'sky-whale:mouse-lock';
-  let tip = !touch && 'requestPointerLock' in Element.prototype;
-  try { tip &&= !localStorage.getItem(SEEN); } catch {}
-  document.addEventListener('pointerlockchange', () => {
-    if (!document.pointerLockElement) return;
-    tip = false;
-    try { localStorage.setItem(SEEN, '1'); } catch {}
-  });
-
+  const bar = $('loading').querySelector('i'), label = $('loading').querySelector('p'), mutes = [...document.querySelectorAll('.mute')], poster = $('poster');
+  const touch = matchMedia('(pointer: coarse)').matches, speed = $('speed'), gear = $('gear'), revs = $('revs'), hint = $('hint');
+  let shown = 0;
   const ui = {
-    get screen() { return current; },
     loading(f, text) {
       bar.style.transform = `scaleX(${f})`;
       label.textContent = text;
     },
     show(name) {
-      current = name;
       for (const s of SCREENS) $(s).hidden = s !== name;
       if (name !== 'loading') poster.classList.add('gone');
+      shown = 0;
     },
     paused(p) {
       $('pause').innerHTML = p ? ICON.play : ICON.pause;
       $('pause').setAttribute('aria-label', p ? 'play' : 'pause');
     },
     muted(m) {
-      for (const b of mutes) b.innerHTML = m ? ICON.muted : ICON.sound;
+      for (const b of mutes) { b.innerHTML = m ? ICON.muted : ICON.sound; b.setAttribute('aria-label', m ? 'sound on' : 'sound off'); }
     },
     progress(t, length) {
       $('track').querySelector('i').style.transform = `scaleX(${Math.min(1, t / length)})`;
-      $('clock').textContent = `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+      set($('clock'), `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`);
     },
     idle(yes) { $('film').classList.toggle('idle', yes); },
-    /** On the whale: seen from behind or not, has the rider steered yet, and is the mouse resting? */
-    riding(chase, moved, resting) {
-      $('ridetip').hidden = !tip;
-      const label = chase ? 'back in the saddle' : 'look from behind';
-      if ($('chase').textContent !== label) $('chase').textContent = label;
-      const hint = touch ? 'drag to steer, up to climb'
-        : 'A D turn · W dives, S climbs · shift surges · space glides · C looks from behind · R gets off';
-      if ($('ridehint').textContent !== hint) $('ridehint').textContent = hint;
-      $('ridehint').classList.toggle('gone', moved);
-      $('ridetip').classList.toggle('gone', moved && resting);
-      $('ride').classList.toggle('idle', resting);
-    },
-    /** Free flight: keeping the whale company or not, and has the pilot touched anything yet? */
-    flying(beside, moved) {
-      $('locktip').hidden = !tip;
-      const label = beside ? 'fly on your own' : 'fly next to the whale';
-      if ($('whale').textContent !== label) $('whale').textContent = label;
-      const hint = beside
-        ? (touch ? 'swipe to look at it from any side' : 'move the mouse to look at it from any side · W and S to go closer or further')
-        : touch ? 'left thumb flies · right thumb looks around' : 'W A S D to fly · mouse to look · space and C for up and down · shift to go faster';
-      if ($('hint').textContent !== hint) $('hint').textContent = hint;
-      $('hint').classList.toggle('gone', moved);
-      $('lift').classList.add('on');
+    view(name) { set($('look').querySelector('span'), name); },
+    /** The dashboard, and the one line of help until it is no longer needed. */
+    driving(car, boost, used, done) {
+      set(speed, String(Math.round(Math.abs(car.v) * 3.6)));
+      set(gear, car.gear === 0 ? 'R' : String(car.gear));
+      const r = Math.min(1, car.rpm / REDLINE);
+      revs.style.strokeDashoffset = String(100 - r * 100);
+      revs.classList.toggle('red', r > 0.93);
+      $('dash').classList.toggle('boost', boost > 0.5);
+      shown = used ? shown + 1 : 0;
+      const gone = shown > 420 && !done;
+      hint.classList.toggle('gone', gone);
+      if (!gone) set(hint, done ? (touch ? 'the end of the road. tap reset to drive it again' : 'the end of the road. press R to drive it again')
+        : touch ? 'steer with your left thumb, pedals on the right' : 'W A S D or arrows to drive · shift for boost · space handbrake · C camera · R back on the road');
     },
     bind(on) {
       const click = (id, fn) => $(id).addEventListener('click', (e) => { e.currentTarget.blur(); fn(); });
       click('play', on.watch);
-      click('skip', on.fly);
+      click('take', on.drive);
       click('pause', on.toggle);
-      click('tofree', on.fly);
-      click('whale', on.whale);
+      click('todrive', on.drive);
       click('again', on.watch);
-      for (const id of ['mount', 'toride', 'toback']) click(id, on.ride);
-      click('off', on.ride);
-      click('chase', on.chase);
-      click('ridefilm', on.watch);
-      const spur = $('surge');
-      spur.addEventListener('pointerdown', (e) => { spur.setPointerCapture(e.pointerId); spur.classList.add('on'); on.surge(true); });
-      for (const type of ['pointerup', 'pointercancel']) spur.addEventListener(type, () => { spur.classList.remove('on'); on.surge(false); });
+      click('look', on.look);
+      click('reset', on.reset);
       for (const b of mutes) b.addEventListener('click', (e) => { e.currentTarget.blur(); on.mute(); });
       $('track').addEventListener('click', (e) => {
         const r = e.currentTarget.getBoundingClientRect();
         on.seek((e.clientX - r.left) / r.width);
       });
-      for (const [id, v] of [['up', 1], ['down', -1]]) {
-        const b = $(id);
-        b.addEventListener('pointerdown', (e) => { b.setPointerCapture(e.pointerId); on.lift(v); });
-        for (const type of ['pointerup', 'pointercancel']) b.addEventListener(type, () => on.lift(0));
-      }
     },
   };
   ui.paused(false);
@@ -111,7 +80,7 @@ export function showFallback() {
   box.hidden = false;
   const video = box.querySelector('video');
   video.poster = $('poster').src;
-  video.src = 'media/sky-whale-film.mp4';
+  video.src = 'media/coast-run-film.mp4';
 }
 
 export function hideAll() {

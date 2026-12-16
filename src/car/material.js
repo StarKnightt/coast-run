@@ -113,7 +113,7 @@ fn carShade(wp: vec3f, lp: vec3f, nrm: vec3f, fx: vec4f, cam: vec3f, paint: vec3
   let direct = SUNCOL * NoL * sun;
   // the light that comes from everywhere: the same cube, looked at through thick fog
   var amb = mix(GNDAMB * 0.8, SKYAMB, n.y * 0.5 + 0.5) * day;
-  amb = mix(amb, mirrored(cube, cs, wp, n, lods - 2.0, p0, p1, p2, p3, p4, p5).rgb * 0.9 + amb * 0.15, near) * mix(0.15, 1.0, ao);
+  amb = mix(amb, mirrored(cube, cs, wp, n, lods - 2.0, p0, p1, p2, p3, p4, p5).rgb * 1.25 + amb * 0.3, near) * mix(0.15, 1.0, ao);
   amb += lampLight(wp) * ao * 0.6;
 
   let F0 = mix(vec3f(0.04), alb, metal);
@@ -126,7 +126,7 @@ fn carShade(wp: vec3f, lp: vec3f, nrm: vec3f, fx: vec4f, cam: vec3f, paint: vec3
   if (flake > 0.0) {
     // aluminium flake under the pigment: the red deepens away from the light and flares toward it
     let spark = textureSampleLevel(nz, sr, lp.xz * 23.0 + lp.y * 17.0, 0.0).a;
-    base += direct * paint * 1.5 * min(ggx(NoH, 0.42) * smithV(NoV, max(NoL, 0.001), 0.42), 4.0) * (0.8 + 0.5 * spark * close);
+    base += direct * paint * 1.15 * min(ggx(NoH, 0.42) * smithV(NoV, max(NoL, 0.001), 0.42), 4.0) * (0.8 + 0.5 * spark * close);
     base += paint * mirrored(cube, cs, wp, R, 3.6, p0, p1, p2, p3, p4, p5).rgb * 0.42 * ao * near;
     out *= mix(0.72, 1.0, pow(NoV, 0.6));
   }

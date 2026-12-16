@@ -103,3 +103,4 @@ export function loopAt(points, u) {
   }
   return out;
 }
+export const hash = hash1;

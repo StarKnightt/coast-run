@@ -1,24 +1,20 @@
-// The page's four states: the title over the film's opening in slow motion, the film in real time with its sound, free
-// flight in the same living world, and the whale's own back. Time never jumps: the whale goes on swimming wherever the
-// film, or whoever rode it last, left it.
-import * as THREE from 'three/webgpu';
-import { FreeFlight } from './free.js';
-import { Pilot } from '../ride/pilot.js';
-import { cameraAt, fit, FILM_LENGTH } from '../film/camera.js';
+// The page's three states: the title over the film's opening in slow motion, the film in real time with its sound, and
+// the wheel in your own hands.
+import { Driver } from '../drive/driver.js';
+import { DriveCamera, VIEWS } from '../drive/cameras.js';
+import { Input } from '../drive/input.js';
+import { wheels } from '../car/dust.js';
+import { fit, FILM_LENGTH } from '../film/camera.js';
+import { filmCar } from '../car/run.js';
 import { renderSoundtrack, liveEars } from '../audio/score.js';
-import { clamp, smoothstep } from '../core/math.js';
+import { roadAt, AT } from '../road/path.js';
+import { clamp, lerp, smoothstep } from '../core/math.js';
 
-export function runPlayer({ ui, canvas, camera, draw, renderFilm, roofs, air, gulls, fade, veil }) {
-  const flight = new FreeFlight(canvas, roofs), pilot = new Pilot(canvas, air);
-  let swap = null; // { at, go }: a breath of cloud across the picture, and what happens behind it
-  let joining = 0; // just off its back on the way to fly beside it: first get clear of it
-  const rest = matchMedia('(pointer: coarse)').matches ? 5 : 3; // seconds until the buttons step back
-  let aboard = 0, stirred = 0; // seconds since getting on, and since the mouse last moved
-  let mode = 'start';
-  let t = 0, playing = false, opened = 0;
-  let before = null;
-  let actx = null, master = null, source = null, ears = null, buffer = null, muted = false;
-  let idleTimer = 0;
+export function runPlayer({ ui, canvas, camera, draw, renderFilm, world, fade }) {
+  const input = new Input(), driver = new Driver(world.traffic), eye = new DriveCamera();
+  let mode = 'start', t = 0, playing = false, opened = 0;
+  let before = null, trail = [], boosting = 0, dark = 1;
+  let actx = null, master = null, source = null, ears = null, buffer = null, muted = false, idleTimer = 0;
 
   // made quietly in the background so that play starts with sound
   setTimeout(() => renderSoundtrack().then((b) => {
@@ -48,8 +44,7 @@ export function runPlayer({ ui, canvas, camera, draw, renderFilm, roofs, air, gu
     source.connect(master);
     source.start(0, clamp(t, 0, buffer.duration - 0.05));
   };
-  const hushEars = (quiet) => ears?.sound.master.gain.setTargetAtTime(quiet ? 0 : 0.9, actx.currentTime, quiet ? 0.15 : 0.6);
-
+  const hushEars = (quiet) => ears?.sound.master.gain.setTargetAtTime(quiet ? 0 : 0.9, actx.currentTime, quiet ? 0.1 : 0.4);
   const wake = () => {
     ui.idle(false);
     clearTimeout(idleTimer);
@@ -62,11 +57,9 @@ export function runPlayer({ ui, canvas, camera, draw, renderFilm, roofs, air, gu
     t = 0;
     opened = 0;
     playing = true;
-    flight.enabled = false;
-    flight.release();
-    pilot.forget();
-    swap = null;
-    veil(0);
+    input.on = false;
+    input.clear();
+    world.dust.clear();
     hushEars(true);
     startSound();
     ui.show('film');
@@ -81,155 +74,141 @@ export function runPlayer({ ui, canvas, camera, draw, renderFilm, roofs, air, gu
     wake();
   }
 
-  function fly() {
+  /** Take the wheel: where the film car is if the film is running on open road, at the top of the cliff road otherwise. */
+  function drive() {
     audio();
     stopSound();
-    // you start exactly where the film camera is
-    flight.takeOver(fit(cameraAt(Math.min(t, FILM_LENGTH)), camera.aspect));
-    mode = 'free';
+    const q = mode === 'film' ? filmCar(Math.min(t, FILM_LENGTH)) : null;
+    if (q && q.s < AT.mole) driver.place(q.s, q.u, Math.min(q.v, 45)); else driver.place(AT.start, 1.1, 18);
+    world.traffic.spread(driver.q.s);
+    world.dust.clear();
+    mode = 'drive';
     before = null;
-    flight.enabled = true;
-    flight.moved = false;
+    trail = [];
+    eye.ready = false;
+    input.clear();
+    input.on = true;
+    input.used = false;
+    dark = 0;
     ears ??= liveEars(actx, master);
     hushEars(false);
-    ui.show('free');
+    ui.show('drive');
+    ui.view(VIEWS[eye.view]);
   }
 
-  /** Get on the whale, from anywhere; on it already, get off. */
-  function ride() {
-    if (swap) return;
-    if (mode === 'ride') { dismount(); return; }
-    audio();
-    stopSound();
-    swap = { at: 0, go: () => {
-      // from the title nobody has met it yet: start in the cloud, about to come out. Otherwise it is wherever you saw it last
-      pilot.board(t, mode === 'start');
-      mode = 'ride';
-      flight.enabled = false;
-      flight.keys.clear();
-      flight.beside = false;
-      playing = false;
-      before = null;
-      aboard = stirred = 0;
-      fade(1);
-      ears ??= liveEars(actx, master);
-      hushEars(false);
-      ui.show('ride');
-    } };
-  }
-
-  function dismount(beside = false) {
-    const pose = fit(pilot.view(t), camera.aspect), by = pilot.ride, f = by.tangent(by.travel(t));
-    const vel = f.multiplyScalar(by.speed(t) * 0.96).add(new THREE.Vector3(0, 5.5, 0));
-    flight.takeOver(pose, { vel, berth: pilot.mix > 0.5 ? 1 : 0, roll: pose.roll });
-    pilot.leave();
-    mode = 'free';
+  function reset() {
+    if (mode !== 'drive') return;
+    driver.reset();
+    trail = [];
     before = null;
-    flight.enabled = true;
-    flight.moved = false;
-    joining = beside ? 1.8 : 0;
-    ui.show('free');
+    eye.ready = false;
+    dark = 0;
   }
 
+  const look = () => { if (mode === 'drive') { eye.next(); before = null; ui.view(VIEWS[eye.view]); } };
+  const mute = () => {
+    muted = !muted;
+    if (master) master.gain.setTargetAtTime(muted ? 0 : 1, actx.currentTime, 0.05);
+    ui.muted(muted);
+  };
   ui.bind({
-    watch,
-    toggle,
-    fly,
-    ride,
-    chase: () => { pilot.chase = !pilot.chase; },
-    surge: (on) => { pilot.surging = on; pilot.moved = true; },
-    whale: () => {
-      joining = 0;
-      flight.company(!flight.beside);
-      flight.moved = false;
-    },
-    mute: () => {
-      muted = !muted;
-      if (master) master.gain.setTargetAtTime(muted ? 0 : 1, actx.currentTime, 0.05);
-      ui.muted(muted);
-    },
+    watch, toggle, drive, reset, look, mute,
     seek: (x) => {
       t = clamp(x) * (FILM_LENGTH - 0.1);
+      world.dust.clear();
       if (playing) startSound();
       wake();
     },
-    lift: (v) => { flight.lift = v; },
   });
 
-  addEventListener('pointermove', (e) => {
-    if (mode === 'film') wake();
-    if (!document.pointerLockElement && e.pointerType !== 'touch') stirred = 0; // a thumb that steers is not asking for the buttons
-  });
-  addEventListener('pointerdown', () => { stirred = 0; });
+  addEventListener('pointermove', () => { if (mode === 'film') wake(); });
   canvas.addEventListener('pointerup', () => mode === 'film' && toggle());
   addEventListener('keydown', (e) => {
-    if (e.target.closest?.('button, a') || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.code === 'KeyR') ride();
-    if (mode === 'ride' && e.code === 'KeyC') pilot.chase = !pilot.chase;
-    if (mode === 'ride' && e.code === 'KeyF' && !swap) { dismount(true); return; }
-    if (mode === 'film' && e.code === 'Space') {
-      e.preventDefault();
-      toggle();
-    }
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.code === 'KeyM') mute();
+    if (mode === 'drive' && e.code === 'KeyC') look();
+    if (mode === 'drive' && e.code === 'KeyR') reset();
+    if (e.target.closest?.('button, a')) return;
+    if (mode === 'film' && e.code === 'Space') { e.preventDefault(); toggle(); }
     if (mode === 'start' && e.code === 'Enter') watch();
-    if (mode === 'free' && e.code === 'KeyF') flight.company(!flight.beside);
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
+      input.clear();
       if (mode === 'film' && playing) toggle();
       actx?.suspend();
     } else actx?.resume();
   });
 
-  let last = null;
+  /** What the wheels were doing a moment ago, for the dust that is still in the air. */
+  const past = (at) => {
+    for (let i = trail.length - 1; i >= 0; i--) if (trail[i].t <= at) return trail[i];
+    return null;
+  };
+
+  let last = null, pilot = null;
   const loop = (now) => {
     const dt = last === null ? 0 : Math.min(0.1, (now - last) / 1000);
     last = now;
     opened += dt;
-    stirred += dt;
-    if (swap) {
-      swap.at += dt;
-      if (swap.go && swap.at >= 0.4) { swap.go(); swap.go = null; }
-      veil(swap.go ? smoothstep(0, 0.38, swap.at) : 1 - smoothstep(0.45, 1.5, swap.at));
-      if (swap.at > 1.5) swap = null;
-    }
-
     if (mode === 'start') {
       // the opening, barely moving, for as long as the visitor takes
-      t = Math.min(6, t + dt * 0.13);
+      t = Math.min(1.4, t + dt * 0.05);
       fade(1);
-      renderFilm(t, { shutter: 0 });
+      renderFilm(t, { shutter: 0.25, sides: 1 });
     } else if (mode === 'film') {
       if (playing) t += dt;
-      fade(smoothstep(0, 0.35, opened));
-      if (t >= FILM_LENGTH) {
-        fly();
-      } else {
-        renderFilm(t, { shutter: playing ? 0.5 : 0 });
+      fade(smoothstep(0, 0.2, opened));
+      if (t >= FILM_LENGTH) drive();
+      else {
+        renderFilm(t, { shutter: playing ? 0.5 : 0, sides: 2 });
         ui.progress(t, FILM_LENGTH);
       }
-    } else if (mode === 'ride') {
+    }
+    if (mode === 'drive') {
       t += dt;
-      aboard += dt;
-      pilot.update(dt, t);
-      const pose = fit(pilot.view(t), camera.aspect);
-      draw({ time: t, pose, prevPose: before || pose, shutter: 0.45, free: true });
-      before = pose;
-      ears.update(pose, t, dt, pilot.ride, gulls());
-      ui.riding(pilot.chase, pilot.moved && aboard > 7, stirred > rest);
-    } else {
-      t += dt;
-      pilot.update(dt, t);
-      if (joining > 0 && (joining -= dt) <= 0) flight.company(true);
-      flight.update(dt, t);
-      const pose = fit(flight.pose(), camera.aspect);
-      draw({ time: t, pose, prevPose: before || pose, shutter: 0.4, free: true });
-      before = pose;
-      ears.update(pose, t, dt);
-      ui.flying(flight.beside, flight.moved);
+      dark = Math.min(1, dark + dt * 4);
+      fade(dark);
+      const want = pilot ? pilot(driver, t) : input.read();
+      boosting += ((want.boost && want.throttle ? 1 : 0) - boosting) * Math.min(1, dt * 6);
+      const car = driver.update(dt, want), pose = fit(eye.update(dt, car, t, want.boost && want.throttle > 0), camera.aspect);
+      trail.push({ t, ...wheels(car, roadAt(car.s, {}).hw) });
+      while (trail.length > 2 && trail[0].t < t - 3) trail.shift();
+      // the shutter is open for half a sixtieth of a second however far apart the pictures are
+      draw({ time: t, car, prevCar: before?.car || car, pose, prevPose: before?.pose || pose, shutter: 0.5 * clamp(1 / 60 / Math.max(dt, 1 / 240), 0.25, 1.6), live: dt, sides: 2, trail: past });
+      before = { car, pose };
+      ears.update(pose, car, t, world.traffic, driver);
+      ui.driving(car, boosting, input.used, driver.done);
     }
     requestAnimationFrame(loop);
   };
   ui.show('start');
   requestAnimationFrame(loop);
+
+  return {
+    driver, eye, drive, watch,
+    get mode() { return mode; },
+    /** Let something else drive (tools/drive-check.mjs). */
+    set pilot(f) { pilot = f; },
+  };
+}
+
+/** Drives the road by itself: looks up the road, aims at it, slows for what is coming. */
+export function follow({ boost = false, top = 80 } = {}) {
+  const want = { steer: 0, throttle: 0, brake: 0, boost: false, hand: false };
+  return (driver) => {
+    const q = driver.q, v = Math.abs(q.vx), far = roadAt(q.s + 6 + v * 0.42, {});
+    let u = 0.9;
+    for (const o of driver.traffic.list) { const d = o.s - q.s; if (d > -6 && d < 12 + v * 1.6) u = o.u > 0 ? -1.6 : 1.7; }
+    u = clamp(u, -far.hw + 1.4, far.hw - 1.4);
+    const x = far.x - far.hz * u - q.x, z = far.z + far.hx * u - q.z, a = Math.atan2(z, x) - q.h;
+    want.steer = clamp(Math.atan2(Math.sin(a), Math.cos(a)) * lerp(2.2, 7, clamp(v / 60)), -1, 1);
+    let limit = top;
+    for (let d = 4; d < 20 + v * 2.6; d += 4) { const k = Math.abs(roadAt(q.s + d, {}).k); limit = Math.min(limit, Math.sqrt(11 / Math.max(k, 1e-4) + 2 * 8.5 * Math.max(0, d - 6))); }
+    limit = Math.min(limit, Math.sqrt(Math.max(0, 2 * 8 * (AT.end - 20 - q.s))));
+    want.throttle = v < limit - 1 ? 1 : v < limit ? 0.4 : 0;
+    want.brake = v > limit + 1.5 ? clamp((v - limit) / 6) : 0;
+    want.boost = boost && want.throttle === 1 && v < limit - 12;
+    return want;
+  };
 }

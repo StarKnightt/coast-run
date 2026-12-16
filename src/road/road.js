@@ -110,7 +110,7 @@ fn roadShade(wp: vec3f, nrm: vec3f, q: vec2f, info: vec4f, cam: vec3f, hmap: tex
   let l = (carInv * vec4f(wp, 1.0)).xyz;
   let body = length(max(abs(l.xz) - vec2f(1.75, 0.62), vec2f(0.0)));
   let under = 1.0 - 0.94 * exp(-body * body * 5.5) * step(abs(l.y), 0.6);
-  let amb = (mix(GNDAMB * 0.6, SKYAMB, 0.35 + 0.65 * open) * (0.25 + 0.75 * open) + vec3f(0.04, 0.026, 0.014) * (1.0 - open)) * day * under;
+  let amb = (mix(GNDAMB * 0.6, SKYAMB, 0.35 + 0.65 * open) * (0.25 + 0.75 * open) + vec3f(0.08, 0.054, 0.032) * (1.0 - open)) * day * under;
   var out = col * (SUNCOL * max(dot(n, SUN), 0.0) * shadow * 0.9 + amb * 0.92 + lampLight(wp) * under);
 
   // low light skates along it: every stone's top catches the sun, and toward the horizon the whole road shines
@@ -204,19 +204,19 @@ export function dressRoad(blocks, rand, detail) {
   for (let s = 2; s < AT.gate - 26;) {
     const gapped = noise2(s * 0.011, 3) > 0.5, len = gapped ? 2.1 + rand() * 0.5 : 2.6 + rand() * 0.8, gap = gapped ? 0.55 : 0;
     if (!open(s) || !open(s + len)) { s += 1; continue; }
-    const r = roadAt(s), u0 = -r.hw - 0.5, u1 = u0 - 0.46, m = at(s, u0), c = tone(STONE, 0.78 + rand() * 0.34), h = 0.74 + (rand() - 0.5) * 0.05;
+    const r = roadAt(s), u0 = -r.hw - 0.5, u1 = u0 - 0.46, m = at(s, u0), c = tone(STONE, 0.62 + rand() * 0.3), h = (s > 380 && s < 600 ? 0.56 : 0.74) + (rand() - 0.5) * 0.05;
     m.setWear(0.6, 2);
     block(m, s, s + len, u0, u1, -1.6, h, c, MAT.stone);
     // coping stones, no two bedded alike
     const n = gapped ? 2 : 3;
-    for (let i = 0; i < n; i++) block(m, s + (len * i) / n + 0.02, s + (len * (i + 1)) / n - 0.02, u0 + 0.05, u1 - 0.05, h - 0.02, h + 0.1 + rand() * 0.025, tone(STONE, 1.05 + rand() * 0.35), MAT.stone);
+    for (let i = 0; i < n; i++) block(m, s + (len * i) / n + 0.02, s + (len * (i + 1)) / n - 0.02, u0 + 0.05, u1 - 0.05, h - 0.02, h + 0.1 + rand() * 0.025, tone(STONE, 0.8 + rand() * 0.32), MAT.stone);
     if (gapped) block(m, s + len - 0.1, s + len + gap + 0.1, u0 - 0.06, u1 + 0.06, -1.6, 0.2, tone(STONE, 0.7), MAT.stone);
     if (rand() < 0.05 * detail) { const p = P(s + len / 2, u1 - 0.3); leaves(m, rand, p[0], p[1] + 0.5, p[2], 1.0, 0.6, 0.8, 50, 0.42, rand() < 0.45 ? pick(rand, BLOOMS) : GREEN); }
     s += len + gap;
   }
   // ---------- iron lamps on the sea side, marker posts on the other, chevrons and signs at the corner
   for (let s = 24; s < AT.gate - 20; s += 36) {
-    if (!open(s)) continue;
+    if (!open(s) || (s > 440 && s < 540)) continue;
     const r = roadAt(s), u = -r.hw - 1.12, p = P(s, u), m = at(s, u);
     m.setWear(0.4, 3);
     m.lathe(p[0], p[2], [[0.13, p[1] - 1.2], [0.13, p[1] + 0.5], [0.08, p[1] + 0.7], [0.055, p[1] + 4.6]], 8, IRON, MAT.metal);
@@ -252,7 +252,7 @@ export function dressRoad(blocks, rand, detail) {
     if (!open(s) || !open(s + 4) || noise2(s * 0.017 + 30, 7) < 0.56 || s < AT.corner - 60) continue;
     const r = roadAt(s), m = at(s, r.hw), h = 1.1 + 1.3 * noise2(s * 0.03, 2), c = r.hw;
     m.setWear(0.7, 2);
-    block(m, s, s + 4.02, c + 1.05, c + 1.75, -0.6, h, tone(STONE, 0.62 + rand() * 0.3), MAT.stone);
+    block(m, s, s + 4.02, c + 1.05, c + 1.75, -0.6, h, tone(STONE, 0.48 + rand() * 0.26), MAT.stone);
     block(m, s, s + 4.02, c + 1.0, c + 1.8, h, h + 0.1, tone(STONE, 0.95 + rand() * 0.2), MAT.stone);
   }
   tunnel(blocks, rand);

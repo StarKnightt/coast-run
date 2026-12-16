@@ -23,7 +23,7 @@ fn blurred(p: vec2f, res: vec2f, src: texture_2d<f32>, s: sampler,
            cam: vec3f, fwd: vec3f, right: vec3f, up: vec3f, tanh: vec2f, prevVP: mat4x4f, amount: f32,
            ride: f32, rideInv: mat4x4f, rideVP: mat4x4f) -> vec4f {
   let uv = p / res;
-  let c = textureSampleLevel(src, s, uv, 0.0);
+  var c = textureSampleLevel(src, s, uv, 0.0);
   if (amount <= 0.0) { return c; }
   var dist = 20000.0;
   if (c.a > 1.5) { dist = exp(c.a - 2.0); }
@@ -32,8 +32,44 @@ fn blurred(p: vec2f, res: vec2f, src: texture_2d<f32>, s: sampler,
   let wp = cam + dir * dist;
   var q = prevVP * vec4f(wp, 1.0);
   // the camera travels with the car, so the car stays sharp while the world streams past
-  let mine = ride > 0.5 && dist < 60.0 && onCar(wp, rideInv);
+  var mine = ride > 0.5 && dist < 60.0 && onCar(wp, rideInv);
   if (mine) { q = rideVP * vec4f(wp, 1.0); }
+  else if (ride > 0.5) {
+    // along its outline a pixel is half car, half world, and its distance means neither: it belongs to the car
+    for (var k = 0; k < 4; k++) {
+      let o = vec2f(f32((k & 1) * 2 - 1), f32((k >> 1) * 2 - 1)) * vec2f(0.8, 0.8) / res;
+      let e = textureSampleLevel(src, s, uv + o, 0.0).a;
+      if (e < 1.5 || e > 6.1) { continue; }
+      let nd = vec2f((uv.x + o.x) * 2.0 - 1.0, 1.0 - (uv.y + o.y) * 2.0);
+      let ep = cam + normalize(fwd + right * nd.x * tanh.x + up * nd.y * tanh.y) * exp(e - 2.0);
+      if (onCar(ep, rideInv)) { mine = true; q = rideVP * vec4f(ep, 1.0); break; }
+    }
+  }
+  if (mine) {
+    // a wall or a post between the camera and the car smears across it
+    let w0 = prevVP * vec4f(wp, 1.0);
+    if (w0.w > 0.0) {
+      var sweep = (uv - vec2f(w0.x / w0.w * 0.5 + 0.5, 0.5 - w0.y / w0.w * 0.5)) * amount * 1.4;
+      let sl = length(sweep);
+      if (sl > 0.12) { sweep *= 0.12 / sl; }
+      if (sl * res.x > 2.0) {
+        let k = fract(52.9829189 * fract(dot(p, vec2f(0.06711056, 0.00583715))));
+        var over = vec3f(0.0);
+        var hits = 0.0;
+        for (var i = 0; i < 10; i++) {
+          let at = uv + sweep * ((f32(i) + k) / 10.0 - 0.5);
+          let e = textureSampleLevel(src, s, at, 0.0);
+          if (e.a < 1.5 || exp(e.a - 2.0) > dist - 0.5) { continue; }
+          let nd = vec2f(at.x * 2.0 - 1.0, 1.0 - at.y * 2.0);
+          let ep = cam + normalize(fwd + right * nd.x * tanh.x + up * nd.y * tanh.y) * exp(e.a - 2.0);
+          if (onCar(ep, rideInv)) { continue; }
+          over += e.rgb;
+          hits += 1.0;
+        }
+        if (hits > 0.0) { c = vec4f(mix(c.rgb, over / hits, hits / 10.0), c.a); }
+      }
+    }
+  }
   if (q.w <= 0.0) { return c; }
   let prev = vec2f(q.x / q.w * 0.5 + 0.5, 0.5 - q.y / q.w * 0.5);
   var v = (uv - prev) * amount;
@@ -101,8 +137,17 @@ fn bloomUp(p: vec2f, res: vec2f, small: texture_2d<f32>, same: texture_2d<f32>, 
 
 const finish = wgslFn(/* wgsl */`
 fn finish(p: vec2f, res: vec2f, src: texture_2d<f32>, bloom: texture_2d<f32>, s: sampler,
-          exposure: f32, time: f32, fadeIn: f32, veil: f32) -> vec4f {
+          exposure: f32, time: f32, fadeIn: f32, heat: vec4f) -> vec4f {
   var uv = p / res;
+  // hot air over the exhaust bends what is seen through it
+  if (heat.w > 0.0) {
+    let h = (uv - heat.xy) * vec2f(res.x / res.y, 1.0) / heat.z;
+    let k = smoothstep(1.0, 0.2, length(vec2f(h.x * 0.8, (h.y + 0.45) * 0.85))) * heat.w;
+    if (k > 0.0) {
+      let a = h * 15.0 + vec2f(0.0, time * 14.0);
+      uv += k * heat.z * 0.0042 * vec2f(sin(a.y * 2.1 + sin(a.x * 1.7 + time * 4.0)) + 0.6 * sin(a.y * 4.7 - a.x * 2.3), 0.6 * sin(a.x * 3.1 + a.y));
+    }
+  }
   let cc = uv - 0.5;
   let r2 = dot(cc, cc);
   // a touch of lens colour fringing toward the corners
@@ -158,8 +203,6 @@ fn finish(p: vec2f, res: vec2f, src: texture_2d<f32>, bloom: texture_2d<f32>, s:
   // sensor grain, which also hides banding in the sky
   let n = fract(sin(dot(p + vec2f(fract(time * 7.31) * 311.0, fract(time * 3.17) * 173.0), vec2f(12.9898, 78.233))) * 43758.5453);
   srgb += (n - 0.5) * (2.6 / 255.0);
-  // a breath of sunlit cloud across the lens
-  srgb = mix(srgb, vec3f(0.99, 0.9, 0.78), veil);
   return vec4f(srgb * fadeIn, 1.0);
 }
 fn seen(c: vec3f, exposure: f32) -> f32 {
@@ -198,7 +241,8 @@ export class Post {
       exposure: uniform(1),
       time: uniform(0),
       fadeIn: uniform(1),
-      veil: uniform(0),
+      /** where the hot air is on the screen, how big, how strong */
+      heat: uniform(new THREE.Vector4()),
     };
     this.air = new Air(renderer, deps);
   }
@@ -242,7 +286,7 @@ export class Post {
     }
     const bloomTex = texture(this.up[this.up.length - 1].rt.texture);
     this.finalPass = makePass(finish({
-      p: screenCoordinate.xy, res: u.res, src: input, bloom: bloomTex, s: sampler(input), exposure: u.exposure, time: u.time, fadeIn: u.fadeIn, veil: u.veil,
+      p: screenCoordinate.xy, res: u.res, src: input, bloom: bloomTex, s: sampler(input), exposure: u.exposure, time: u.time, fadeIn: u.fadeIn, heat: u.heat,
     }));
   }
 

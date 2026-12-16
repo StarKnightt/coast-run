@@ -376,7 +376,7 @@ fn builtShade(wp: vec3f, nrm: vec3f, tint4: vec4f, uvv: vec2f, info: vec2f, cam:
   // light bounced up off sunlit stone and water
   // how much sky this spot sees between the roofs round it; the rest is light off the walls opposite
   let open = skyView(hmap, sr, wp, n);
-  let amb = mix(GNDAMB * 1.1, SKYAMB, hemi * 0.75 + 0.25 * open) * (0.2 + 0.8 * open) + vec3f(0.05, 0.03, 0.016) * (1.0 - open);
+  let amb = mix(GNDAMB * 1.1, SKYAMB, hemi * 0.75 + 0.25 * open) * (0.24 + 0.76 * open) + vec3f(0.085, 0.056, 0.032) * (1.0 - open);
   let day = daylight(wp);
   var out = col * (SUNCOL * lit * shadow * 0.9 + amb * 0.84 * ao * day + lampLight(wp));
 

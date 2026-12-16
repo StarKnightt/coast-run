@@ -253,7 +253,7 @@ export function buildVegetation(deps, blocked) {
     for (let tries = 0; out.length < count && tries < count * 16; tries++) {
       const x = box[0] + r() * (box[1] - box[0]), z = box[2] + r() * (box[3] - box[2]);
       const d = inland(x, z);
-      if (d < 6 || isBeach(x, z) || blocked(x, z) || offRoad(x, z) < scale[1] * 1.2 + 0.6 || !accept(x, z, d)) continue;
+      if ((d < 6 && !(x > 390 && offRoad(x, z) < 60)) || isBeach(x, z) || blocked(x, z) || offRoad(x, z) < scale[1] * 1.2 + 0.6 || !accept(x, z, d)) continue;
       // the drawn ground is coarser than the true one: stand on the lowest of it
       const e = 2.2 + Math.max(0, d - 150) * 0.012;
       const y = Math.min(groundHeight(x, z), groundHeight(x + e, z), groundHeight(x - e, z), groundHeight(x, z + e), groundHeight(x, z - e));
@@ -295,12 +295,12 @@ export function buildVegetation(deps, blocked) {
 
   // the coast the road comes along: wind-bent pines over the drop, scrub on every ledge, thick along the verge
   const coast = [366, 1740, -60, 570], verge = (x, z, a, b) => { const o = offRoad(x, z); return o > a && o < b; };
-  bushes.push(...sow(Math.round(9000 * k), { box: coast, accept: (x, z) => verge(x, z, 1.2, 60) && fbm2(x * 0.04, z * 0.04, 3) > 0.42, scale: [0.35, 1.7], sink: 0.2, limit: 2.6 }));
-  bushes.push(...sow(Math.round(2600 * k), { box: coast, accept: (x, z) => verge(x, z, 1.1, 5), scale: [0.22, 0.75], sink: 0.1, limit: 4 }));
+  bushes.push(...sow(Math.round(13000 * k), { box: coast, accept: (x, z) => verge(x, z, 1.2, 60) && fbm2(x * 0.04, z * 0.04, 3) > 0.42, scale: [0.35, 1.7], sink: 0.2, limit: 2.6 }));
+  bushes.push(...sow(Math.round(5200 * k), { box: coast, accept: (x, z) => verge(x, z, 1.1, 8), scale: [0.22, 0.8], sink: 0.1, limit: 4 }));
   pines.push(...sow(Math.round(330 * k), { box: coast, accept: (x, z) => verge(x, z, 3.2, 85) && fbm2(x * 0.02 + 9, z * 0.02, 3) > 0.45, scale: [0.55, 1.2], limit: 1.7 }));
   oaks[0].push(...sow(Math.round(900 * k), { box: coast, accept: (x, z) => verge(x, z, 4, 120) && fbm2(x * 0.03 + 2, z * 0.03, 3) > 0.47, scale: [0.45, 1.5], limit: 1.4 }));
   cypresses.push(...sow(Math.round(60 * k), { box: coast, accept: (x, z) => verge(x, z, 3, 26), scale: [0.6, 1.1], limit: 1.2 }));
-  [0, 1].forEach((i) => thickets[i].push(...sow(Math.round([3600, 2200][i] * k), { box: coast, accept: (x, z) => verge(x, z, 3, 170) && fbm2(x * 0.026 + i * 17, z * 0.026 + i * 5, 3) > 0.44, scale: [0.35, 1.3], sink: 0.3, limit: 1.9 })));
+  [0, 1].forEach((i) => thickets[i].push(...sow(Math.round([4800, 3000][i] * k), { box: coast, accept: (x, z) => verge(x, z, 3, 170) && fbm2(x * 0.026 + i * 17, z * 0.026 + i * 5, 3) > 0.44, scale: [0.35, 1.3], sink: 0.3, limit: 1.9 })));
   const overPortal = ([x, , z]) => Math.min(Math.hypot(x - TUNNEL.x, z - TUNNEL.z), Math.hypot(x - TUNNEL.x - TUNNEL.dx * TUNNEL.length, z - TUNNEL.z - TUNNEL.dz * TUNNEL.length)) > 12;
   for (const list of [bushes, pines, oaks[0], cypresses, ...thickets]) list.splice(0, list.length, ...list.filter(overPortal));
 

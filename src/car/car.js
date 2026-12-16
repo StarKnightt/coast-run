@@ -14,7 +14,7 @@ export async function loadModel(url) {
   return out;
 }
 
-const RED = [0.46, 0.0065, 0.0045];
+const RED = [0.35, 0.0042, 0.0034];
 const WHEELS = [['front', FRONT, -0.83, 0.342], ['front', FRONT, 0.83, 0.342], ['rear', REAR, -0.815, 0.356], ['rear', REAR, 0.815, 0.356]];
 // where the arms' faces lie and where they end, from tools/blender/car.py
 const FACE = { front: [0.0893, 0.258], rear: [0.1137, 0.270] };

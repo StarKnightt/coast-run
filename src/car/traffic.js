@@ -7,16 +7,9 @@ import { roadAt, surface, offRoad, AT, ROAD_LENGTH } from '../road/path.js';
 import { stand } from './run.js';
 import { loadModel } from './car.js';
 import { carMaterial } from './material.js';
+import { CAST } from './cast.js';
 import file from './traffic.glb?url';
 
-// kind, paint, clothes, and for the film: [when it is passed, where on the road, its lane, its speed]
-const CAST = [
-  { kind: 'hatch', paint: [0.5, 0.46, 0.34], film: [6.6, 915, 1.9, 13], v: 15 },
-  { kind: 'scooter', paint: [0.34, 0.5, 0.44], cloth: [0.62, 0.6, 0.55], film: [22.6, 1968, 1.45, 5.5], v: 10 },
-  { kind: 'van', paint: [0.6, 0.6, 0.56], cloth: [0.5, 0.36, 0.1], film: [31.6, 2140, -1.75, -7], v: 11.5 },
-  { kind: 'scooter', paint: [0.6, 0.16, 0.05], cloth: [0.12, 0.2, 0.36], film: [33.3, 2190, 2.2, 8], v: 9 },
-  { kind: 'hatch', paint: [0.09, 0.2, 0.3], film: [-50, 0, 0, 0], v: 13 },
-];
 const SHAPE = {
   hatch: { wheels: [[1.05, 0.645], [1.05, -0.645], [-1, 0.645], [-1, -0.645]], r: 0.272, long: 1.7, wide: 0.76 },
   van: { wheels: [[1.36, 0.76], [1.36, -0.76], [-1.22, 0.76], [-1.22, -0.76]], r: 0.31, long: 2.05, wide: 0.9 },

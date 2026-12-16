@@ -94,7 +94,7 @@ fn lampLight(wp: vec3f) -> vec3f {
   if (t.x < -2.0 || t.x > TUNLEN + 2.0 || abs(t.y) > 6.5 || t.z < -2.0 || t.z > 8.5) { return vec3f(0.0); }
   let c = (fract(t.x / 12.0) - 0.5) * 12.0;
   let h = ${f(TUNNEL.crown - 0.5)} - t.z;
-  return vec3f(1.0, 0.56, 0.2) * 5.4 / (6.0 + c * c + h * h + t.y * t.y);
+  return vec3f(1.0, 0.6, 0.26) * 9.0 / (6.0 + c * c + h * h + t.y * t.y);
 }
 `);
 

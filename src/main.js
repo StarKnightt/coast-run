@@ -2,14 +2,17 @@ import * as THREE from 'three/webgpu';
 import { config } from './config.js';
 import { U } from './core/uniforms.js';
 import { SUN_V } from './core/env.js';
-import { smoothstep } from './core/math.js';
 import { World } from './world/world.js';
 import { Post } from './post/post.js';
-import { cameraAt, placeCamera, fit, FILM_LENGTH } from './film/camera.js';
-import { filmCar } from './car/run.js';
+import { cameraAt, takeAt, placeCamera, fit, FILM_LENGTH } from './film/camera.js';
+import { filmCar, filmWheels } from './car/run.js';
+import { metered } from './film/exposure.js';
 import { SHOTS } from './film/shots.js';
 import { createRecorder } from './film/record.js';
-import { hideAll, showFallback } from './ui/ui.js';
+import { createUI, hideAll, showFallback } from './ui/ui.js';
+import { runPlayer, follow } from './ui/player.js';
+import { renderSoundtrack, toWav } from './audio/score.js';
+import { clamp, smoothstep } from './core/math.js';
 
 const canvas = document.getElementById('view');
 const camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.12, 26000);
@@ -34,14 +37,14 @@ async function createRenderer() {
 }
 
 async function main() {
-  const ui = null;
-  hideAll();
+  const ui = config.hud && config.startTime === null ? createUI() : null;
+  if (!ui) hideAll();
   let renderer;
   try {
     renderer = await createRenderer();
   } catch (err) {
     if (String(err.message) !== 'no-webgpu') throw err;
-    
+    showFallback();
     return;
   }
   const world = new World(renderer);
@@ -69,13 +72,14 @@ async function main() {
   addEventListener('resize', resize);
   const u = post.u;
 
+  const hot = new THREE.Vector3(), toCar = new THREE.Vector3();
   /** One picture: the world at `time` with the car as `car` says, seen from `pose`; the `prev` pair is a sixtieth of a second before. */
-  function draw({ time, car, prevCar = car, pose, prevPose = pose, shutter = 0, output = null, reset = false, blend, live = null, sides = 6 }) {
+  function draw({ time, car, prevCar = car, pose, prevPose = pose, shutter = 0, output = null, reset = false, blend, live = null, sides = 6, trail }) {
     U.time.value = time;
     placeCamera(camera, pose);
     placeCamera(prevCamera, prevPose);
     U.camPos.value.copy(camera.position);
-    world.update(time, camera, car, { live, shutter: shutter / 60, sides });
+    world.update(time, camera, car, { live, shutter: shutter / 60, sides, trail: trail || ((at) => filmWheels(at, time)) });
     const e = camera.matrixWorld.elements;
     u.cam.value.copy(camera.position);
     u.right.value.set(e[0], e[1], e[2]);
@@ -90,16 +94,20 @@ async function main() {
     u.rideVP.value.multiplyMatrices(u.prevVP.value, prevCar.body).multiply(u.rideInv.value);
     u.blur.value = shutter;
     u.time.value = time;
-    // metered as a camera would: it stops down as it turns into the sun. Only the view decides, so any frame can be drawn alone
+    // hot air over the exhaust, for whoever is behind it
+    hot.set(-2.3, 0.62, 0).applyMatrix4(car.body);
+    const far = hot.distanceTo(camera.position), behind = -toCar.copy(hot).sub(camera.position).normalize().dot(car.fwd);
+    hot.project(camera);
+    u.heat.value.set(hot.x * 0.5 + 0.5, 0.5 - hot.y * 0.5, 0.95 / (far * th * 2), behind < -0.1 && far < 14 ? smoothstep(-0.1, -0.6, behind) * (0.35 + 0.65 * smoothstep(34, 8, Math.abs(car.v))) * smoothstep(14, 8, far) : 0);
     const into = u.fwd.value.dot(SUN_V);
-    u.exposure.value = 1 - 0.42 * smoothstep(0.1, 0.92, into);
+    u.exposure.value = metered(into, car, camera.position);
     post.render(world.scene, camera, { output, reset, blend });
   }
 
   const within = (t) => Math.max(0, Math.min(FILM_LENGTH, t));
   const filmPose = (t) => fit(cameraAt(within(t)), camera.aspect);
   // the frame before, unless the film cuts between the two
-  const before = (t) => { const a = within(t - 1 / 60); return filmCar(a).clip === filmCar(within(t)).clip ? a : within(t); };
+  const before = (t) => { const a = within(t - 1 / 60); return takeAt(a) === takeAt(within(t)) ? a : within(t); };
 
   /** The film at time t. `pose` replaces the film camera (stills and close inspection). */
   function renderFilm(t, { shutter = 0.5, pose = null, ...rest } = {}) {
@@ -130,7 +138,7 @@ async function main() {
       const flight = [];
       const run = async (n) => {
         for (let i = 0; i < n; i++) {
-          renderFilm(from + (i % 60) / 60, { pose });
+          renderFilm(from + (i % 60) / 60, { pose, sides: 2 });
           flight.push(gpuDone());
           if (flight.length > 2) await flight.shift();
         }
@@ -168,6 +176,13 @@ async function main() {
     requestAnimationFrame(watchRate);
   };
 
+  if (ui) {
+    window.__cr.follow = follow;
+    window.__cr.player = runPlayer({ ui, canvas, camera, draw, renderFilm, world, fade: (f) => { u.fadeIn.value = f; } });
+    requestAnimationFrame(watchRate);
+    return;
+  }
+
   // ?hud=0: just the film, over and over, for screen recording. ?cam=name holds on one moment of it.
   let start = null, held = SHOTS[config.cam] !== undefined ? { t: SHOTS[config.cam], at: 0, rate: 0 } : null;
   const now = () => (held ? held.t + ((performance.now() - held.at) / 1000) * held.rate : 0);
@@ -179,7 +194,7 @@ async function main() {
   };
   const loop = (stamp) => {
     start ??= stamp;
-    renderFilm(held ? now() : ((stamp - start) / 1000) % window.__cr.length);
+    renderFilm(held ? now() : ((stamp - start) / 1000) % window.__cr.length, { sides: 2 });
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);

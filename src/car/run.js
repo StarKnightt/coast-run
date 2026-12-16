@@ -8,7 +8,7 @@ import { gearbox, WHEEL, GRAVITY } from './spec.js';
 // from..to: film seconds. s: where it starts. v0: how fast it is going. grip: how hard it corners, push and stop: how hard
 // it gathers speed and brakes (m/s2). line: [s, u] the way it takes through the road. cap: [s, speed] where it holds back.
 const CLIPS = [
-  { from: 0, to: 3.1, s: 388, v0: 58, grip: 15, push: 7, stop: 12, line: [[300, -0.6], [420, -0.9], [520, 1.2], [640, 1.2]], cap: [] },
+  { from: 0, to: 3.1, s: 426, v0: 58, grip: 15, push: 7, stop: 12, line: [[300, -0.4], [470, -0.8], [560, 1.2], [640, 1.2]], cap: [] },
   { from: 3.1, to: 15.5, s: 712, v0: 47, grip: 14.5, push: 8, stop: 13, line: [[700, 1.6], [800, 1.2], [900, -1.4], [1000, -1.2], [1120, 1.3], [1210, -0.6], [1270, 0], [1370, 0], [1440, 1.2], [1600, 1.2]], cap: [[1290, 54]] },
   { from: 15.5, to: 45, s: 1812, v0: 27, grip: 11.5, push: 7.5, stop: 11, end: ROAD_LENGTH - 16.5, line: [[1800, 0.8], [1850, 0], [1905, 0.1], [1935, 0.5], [1955, -1.1], [1985, -0.5], [2010, 0], [2040, 0.2], [2062, 0.7], [2090, -0.5], [2110, 1.1], [2230, 1.1], [2262, -0.7], [2290, 0.4], [2340, 1.0], [2385, 0.8], [2425, 0.0]], cap: [[1870, 24], [1930, 22], [2030, 22], [2090, 15], [2215, 47]] },
 ];
@@ -65,7 +65,7 @@ function drive(clip) {
     // the body on its springs, and the road coming up through them
     const bump = (surface(s + 1.3, u + 0.8) - surface(s + 1.3, u)) * 0.5;
     const rough = (noise2(dist * 0.9, 3) - 0.5) * 0.05 * clamp(v / 25) + (noise2(dist * 0.31, 8) - 0.5) * 0.06 * clamp(v / 30);
-    rollV += ((latS * 0.0034 + bump * 0.3 - roll) * 190 - rollV * 15) * STEP; roll += rollV * STEP;
+    rollV += ((latS * -0.0034 + bump * 0.3 - roll) * 190 - rollV * 15) * STEP; roll += rollV * STEP;
     pitchV += ((acc * 0.0026 + rough * 0.28 - pitch) * 170 - pitchV * 13) * STEP; pitch += pitchV * STEP;
     heaveV += ((rough * 0.6 - v * v * 3.4e-6 - heave) * 210 - heaveV * 15) * STEP; heave += heaveV * STEP;
     const throttle = clamp(acc / 5 + 0.22 * clamp(v / 30), 0, 1), brake = clamp(-acc / 7);
@@ -101,17 +101,30 @@ export function stand(pos, yaw, height, matrix) {
   return matrix.makeBasis(X, Y, Z).setPosition(pos.x, (hf + hb + hr + hl) / 4, pos.z);
 }
 
+const on = {}, road = {};
+/** The same on the road itself, near s. */
+export function standOnRoad(pos, yaw, s, matrix) {
+  roadAt(s, on);
+  return stand(pos, yaw, (x, z) => {
+    const dx = x - on.x, dz = z - on.z, a = dx * on.hx + dz * on.hz, b = -dx * on.hz + dz * on.hx;
+    roadAt(clamp(s + a, 0, ROAD_LENGTH), road);
+    return road.y + surface(s + a, b, road.bank);
+  }, matrix);
+}
+
+/** What the film car's wheels were doing at t, for the dust (car/dust.js); null before the stretch it is on began. */
+export function filmWheels(t, now) {
+  if (t < 0 || runAt(now, {}).clip !== runAt(t, row).clip) return null;
+  roadAt(row.s, p);
+  const u = row.u;
+  return { x: p.x - p.hz * u, y: p.y, z: p.z + p.hx * u, yaw: row.yaw, v: row.v, s: row.s, u, hw: p.hw, slip: row.slip, brake: row.brake, scrape: 0, locked: false };
+}
+
 /** The film car at t, in the form everything that draws or hears it takes. */
 export function filmCar(t) {
-  const q = runAt(t, {}), matrix = new THREE.Matrix4();
+  const q = runAt(t, {});
   roadAt(q.s, p);
-  const pos = { x: p.x - p.hz * q.u, z: p.z + p.hx * q.u }, road = {};
-  stand(pos, q.yaw, (x, z) => {
-    const dx = x - p.x, dz = z - p.z, a = dx * p.hx + dz * p.hz, b = -dx * p.hz + dz * p.hx;
-    roadAt(clamp(q.s + a, 0, ROAD_LENGTH), road);
-    return road.y + surface(q.s + a, b, road.bank);
-  }, matrix);
-  return finish(q, matrix);
+  return finish(q, standOnRoad({ x: p.x - p.hz * q.u, z: p.z + p.hx * q.u }, q.yaw, q.s, new THREE.Matrix4()));
 }
 
 /** Adds the body's own movement to where the wheels stand. */

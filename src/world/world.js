@@ -21,6 +21,7 @@ import { buildRoad } from '../road/road.js';
 import { Probe } from '../car/probe.js';
 import { Car } from '../car/car.js';
 import { Traffic } from '../car/traffic.js';
+import { Dust } from '../car/dust.js';
 
 export class World {
   constructor(renderer) {
@@ -87,7 +88,8 @@ export class World {
     this.probe = new Probe(r, this.scene, config.probe);
     this.car = await new Car().build(deps, this.probe);
     this.traffic = await new Traffic().build(deps, this.probe);
-    this.scene.add(this.car.group, this.traffic.group, ...this.traffic.parked);
+    this.dust = new Dust(deps);
+    this.scene.add(this.car.group, this.traffic.group, ...this.traffic.parked, this.dust.mesh);
     for (const m of [...this.car.casters, ...this.traffic.casters]) this.carShadow.add(m);
     for (const m of this.traffic.parked) { this.shadow.add(m); m.updateMatrixWorld(true); }
 
@@ -110,11 +112,12 @@ export class World {
    * `car`: where the car is and what it is doing at t, as car/run or the driver gives it. `live`: seconds since the last
    * picture on a drive, or null in the film. `shutter`: how long it is open. `sides`: how many sides of the car's mirror to renew.
    */
-  update(t, camera, car, { live = null, shutter = 0, sides = 6 } = {}) {
+  update(t, camera, car, { live = null, shutter = 0, sides = 6, trail } = {}) {
     U.carMatrix.value.copy(car.matrix);
     U.carInv.value.copy(car.matrix).invert();
     this.car.update(car, shutter);
-    if (live === null) this.traffic.film(t, car);
+    if (live === null) this.traffic.film(t, car); else this.traffic.live(live, car);
+    this.dust.update(t, trail);
     this.carShadow.render(car.pos);
     for (const p of this.plants) if (p.reach) p.visible = p.boundingSphere.distanceToPoint(camera.position) < p.reach;
     this.boats.update(t, this.ocean.wakes);
@@ -123,6 +126,6 @@ export class World {
     this.sim.update(t);
     this.sky.update(camera);
     this.ocean.update(camera);
-    this.probe.update(this.eye.copy(car.pos).addScaledVector(car.up, 0.75), this.unmirrored ??= [this.car.group, this.traffic.group, ...this.traffic.parked, this.people.mesh, this.birds.mesh, ...this.plants.filter((p) => p.reach)], sides);
+    this.probe.update(this.eye.copy(car.pos).addScaledVector(car.up, 0.75), this.unmirrored ??= [this.car.group, this.traffic.group, this.dust.mesh, ...this.traffic.parked, this.people.mesh, this.birds.mesh, ...this.plants.filter((p) => p.reach)], sides);
   }
 }

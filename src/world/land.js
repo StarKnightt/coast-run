@@ -73,7 +73,8 @@ export function wildness(x, z) {
   const west = smoothstep(-140, -166, x), east = smoothstep(104, 138, x);
   const k = rowAt(x, z);
   const top = 10.6 - 2.8 * (1 - smoothstep(-64, -46, x)), up = smoothstep(top, top + 2.4, k + (fbm2(x * 0.03, z * 0.03, 3) - 0.5) * 5);
-  return d < 0 ? 0 : clamp(Math.max(west, east, up));
+  // the rock the road has been built out on is as wild as the rest of the coast
+  return d < 0 ? (x > 380 ? 1 : 0) : clamp(Math.max(west, east, up));
 }
 
 /** Metres the sea has bitten into the cliffs here: narrow gullies between buttresses. */

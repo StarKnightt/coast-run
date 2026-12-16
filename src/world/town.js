@@ -185,6 +185,7 @@ function street(blocks, rand, k, x0, x1, detail) {
 
 /** A flight of stone steps from one street up to the next, between two houses. */
 function stairs(blocks, rand, x, k) {
+  for (let f = -0.1; f <= 1.1; f += 0.06) if (offRoad(x, lerp(rowZ(x, k), rowZ(x, k + 1), f)) < 2.2) return; // the road goes through here
   const pitch = rowPitch(x), y0 = rowLevel(x, k) + 0.1, y1 = rowLevel(x, k + 1.1) + 0.1;
   const z0 = rowZ(x, k) - pitch * STREET, z1 = rowZ(x, k + 1);
   const n = Math.max(6, Math.round((y1 - y0) / 0.27));
@@ -374,9 +375,13 @@ function breakwater(blocks, rand) {
       const f = (p + 0.5) / parts, cx = lerp(ax, bx, f), cz = lerp(az, bz, f), m = blocks.at(cx, cz);
       m.push([cx, 0, cz], rot);
       m.setWear(0.8, 3);
-      m.box(0, -6, 0, len / parts + 1.6, 9.2 + (rand() - 0.5) * 0.04, 9.6, tone(STONE, 0.95 + rand() * 0.25), MAT.stone);
+      // never higher than the road that runs up onto it
+      let top = 9.2;
+      for (const o of [-4, 0, 4]) { const q = nearest(cx + ((bx - ax) / len) * o, cz + ((bz - az) / len) * o); if (q) top = Math.min(top, 6 + roadAt(q.s).y - 0.06); }
+      m.box(0, -6, 0, len / parts + 1.6, top - rand() * 0.04, 9.6, tone(STONE, 0.95 + rand() * 0.25), MAT.stone);
       // sea wall on the outer side
-      m.box(0, 3.1, -4.2, len / parts + 1.5, 1.25, 0.9, tone(STONE, 1 + rand() * 0.2), MAT.stone);
+      const sx = cx + ((bz - az) / len) * 4.2, sz = cz - ((bx - ax) / len) * 4.2;
+      if (offRoad(sx, sz) > 0.35) m.box(0, 3.1, -4.2, len / parts + 1.5, 1.25, 0.9, tone(STONE, 1 + rand() * 0.2), MAT.stone);
       if (p % 3 === 1) lampPost(m, 0, 3.2, 4.2);
       for (let k = 0; k < 15; k++) {
         const s = 1.3 + rand() * 1.9, side = k % 4 === 0 ? 1 : -1;

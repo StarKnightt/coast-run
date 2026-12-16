@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>sky whale</title>
-<meta name="description" content="A whale glides out of the clouds over a seaside town and everyone stops to look up. All of it drawn and heard in code.">
-<meta property="og:title" content="sky whale">
-<meta property="og:description" content="A whale glides out of the clouds over a seaside town and everyone stops to look up.">
+<title>coast run</title>
+<meta name="description" content="A low red supercar flat out along a cliff road above a gold sea, then down into the town at sunset. Watch the film or take the wheel. All of it drawn and heard in code.">
+<meta property="og:title" content="coast run">
+<meta property="og:description" content="A low red supercar flat out along a cliff road above a gold sea, then down into the town at sunset. Watch the film or take the wheel.">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://starknightt.github.io/sky-whale/">
-<meta property="og:image" content="https://starknightt.github.io/sky-whale/media/og.png">
+<meta property="og:url" content="https://starknightt.github.io/coast-run/">
+<meta property="og:image" content="https://starknightt.github.io/coast-run/media/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐋</text></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏎️</text></svg>">
 <style>
-  html, body { margin: 0; height: 100%; background: #0e2530; overflow: hidden; }
+  html, body { margin: 0; height: 100%; background: #1c120b; overflow: hidden; }
   body { font: 500 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: #fff; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
   canvas#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
   #poster, #fallback video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -23,23 +23,23 @@
 
   .screen { position: fixed; inset: 0; pointer-events: none; }
   .screen button, .screen a { pointer-events: auto; }
-  button { font: inherit; color: #fff; background: rgba(12, 30, 38, .46); border: 1px solid rgba(255, 255, 255, .28); border-radius: 999px; min-height: 44px; padding: 0 20px; cursor: pointer; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); transition: background .2s, transform .15s; white-space: nowrap; }
-  button:hover { background: rgba(12, 30, 38, .7); }
+  button { font: inherit; color: #fff; background: rgba(26, 15, 9, .46); border: 1px solid rgba(255, 255, 255, .28); border-radius: 999px; min-height: 44px; padding: 0 20px; cursor: pointer; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); transition: background .2s, transform .15s; white-space: nowrap; }
+  button:hover { background: rgba(26, 15, 9, .72); }
   button:active { transform: scale(.97); }
   button:focus-visible { outline: 2px solid #e9b96b; outline-offset: 3px; }
-  button.primary { background: #fff; color: #10242c; border-color: #fff; font-weight: 600; }
+  button.primary { background: #fff; color: #23130a; border-color: #fff; font-weight: 600; }
   button.primary:hover { background: #fff3dd; }
   button.round { width: 44px; padding: 0; display: grid; place-items: center; flex: none; }
   button svg { width: 18px; height: 18px; fill: currentColor; }
-  .shade { text-shadow: 0 1px 12px rgba(0, 20, 30, .65), 0 1px 2px rgba(0, 20, 30, .5); }
+  .shade { text-shadow: 0 1px 12px rgba(26, 12, 4, .65), 0 1px 2px rgba(26, 12, 4, .5); }
 
   #loading { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: max(9vh, env(safe-area-inset-bottom)); }
   #loading .bar { width: min(240px, 60vw); height: 2px; background: rgba(255, 255, 255, .3); border-radius: 2px; overflow: hidden; }
   #loading .bar i { display: block; height: 100%; width: 100%; background: #fff; transform: scaleX(0); transform-origin: left; transition: transform .25s; }
   #loading p { margin: 12px 0 0; letter-spacing: .04em; }
 
-  #start { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; text-align: center; padding: 0 20px max(7vh, calc(env(safe-area-inset-bottom) + 20px)); background: linear-gradient(transparent 55%, rgba(4, 24, 34, .5)); }
-  h1 { margin: 0; font: italic 400 clamp(40px, 7vw, 76px)/1 "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; letter-spacing: -.01em; }
+  #start { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; text-align: center; padding: 0 20px max(7vh, calc(env(safe-area-inset-bottom) + 20px)); background: linear-gradient(transparent 55%, rgba(26, 12, 4, .55)); }
+  h1 { margin: 0; font: italic 800 clamp(44px, 8.4vw, 104px)/.92 "Avenir Next Condensed", "Bahnschrift", "Arial Narrow", system-ui, sans-serif; font-stretch: condensed; letter-spacing: -.025em; }
   #start p { margin: 10px 0 22px; font-size: 15px; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; align-items: center; }
   #play { font-size: 16px; padding: 0 30px; min-height: 52px; display: flex; align-items: center; gap: 10px; }
@@ -53,27 +53,35 @@
   #track i { display: block; height: 100%; background: #fff; transform-origin: left; }
   #clock { font-variant-numeric: tabular-nums; min-width: 38px; text-align: right; }
 
-  #free, #ride { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 12px; padding: 0 16px max(18px, calc(env(safe-area-inset-bottom) + 8px)); }
-  .hint { margin: 0; padding: 6px 16px; text-align: center; transition: opacity .6s; max-width: 620px; border-radius: 18px; background: rgba(12, 30, 38, .46); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
-  .hint.gone { opacity: 0; }
-  .tip { margin: 0; padding: 6px 14px; font-size: 13px; border-radius: 999px; background: rgba(12, 30, 38, .46); border: 1px solid rgba(255, 255, 255, .28); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
-  #lift { position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: calc(env(safe-area-inset-bottom) + 176px); display: none; flex-direction: column; gap: 10px; }
-  @media (orientation: landscape) { #lift { bottom: calc(env(safe-area-inset-bottom) + 86px); } }
-  #lift button { width: 52px; min-height: 52px; padding: 0; touch-action: none; }
-  @media (pointer: coarse) { #lift.on { display: flex; } }
+  #drive { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; padding: 0 max(20px, env(safe-area-inset-right)) max(18px, calc(env(safe-area-inset-bottom) + 8px)) max(20px, env(safe-area-inset-left)); }
+  #hint { position: fixed; left: 50%; top: max(18px, calc(env(safe-area-inset-top) + 8px)); transform: translateX(-50%); margin: 0; width: max-content; max-width: min(720px, calc(100vw - 32px)); box-sizing: border-box; padding: 8px 18px; text-align: center; border-radius: 20px; background: rgba(26, 15, 9, .46); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); transition: opacity .6s; }
+  #hint.gone { opacity: 0; }
+  #look span { opacity: .75; margin-left: 6px; }
+  #dash { position: fixed; right: max(26px, env(safe-area-inset-right)); bottom: max(20px, calc(env(safe-area-inset-bottom) + 10px)); width: 176px; height: 132px; font-family: "Avenir Next Condensed", "Bahnschrift", "Arial Narrow", system-ui, sans-serif; }
+  #dash svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 1px 6px rgba(26, 12, 4, .5)); }
+  #dash path { fill: none; stroke: rgba(255, 255, 255, .28); stroke-width: 4; stroke-linecap: round; }
+  #dash #revs { stroke: #fff; stroke-dasharray: 100; stroke-dashoffset: 100; }
+  #dash #revs.red { stroke: #ff5a35; }
+  #speed { position: absolute; right: 28px; left: 28px; top: 34px; text-align: center; font-size: 62px; line-height: 1; font-weight: 700; font-style: italic; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+  #dash small { position: absolute; left: 0; right: 0; top: 98px; text-align: center; font-size: 14px; }
+  #gear { position: absolute; right: -6px; bottom: -4px; min-width: 30px; text-align: center; font-size: 26px; font-weight: 700; font-style: italic; }
+  #dash.boost #speed { color: #ffd9a8; }
+  .pad { display: none; position: fixed; gap: 12px; bottom: calc(env(safe-area-inset-bottom) + 84px); align-items: flex-end; }
+  .pad button { padding: 0; touch-action: none; border-radius: 22px; display: grid; place-items: center; font-weight: 600; }
+  .pad button.on { background: rgba(255, 240, 220, .92); color: #23130a; }
+  #steer { left: max(14px, env(safe-area-inset-left)); } #steer button { width: 84px; height: 96px; } #steer svg { width: 30px; height: 30px; }
+  #pedals { right: max(14px, env(safe-area-inset-right)); } #pedals button { width: 70px; height: 84px; } #pedals #gas { height: 122px; }
+  #extra { right: max(14px, env(safe-area-inset-right)); bottom: calc(env(safe-area-inset-bottom) + 218px); } #extra button { width: 70px; min-height: 48px; }
+  @media (pointer: coarse) {
+    .pad { display: flex; }
+    #dash { right: auto; left: 50%; transform: translateX(-50%) scale(.72); transform-origin: 50% 100%; bottom: calc(env(safe-area-inset-bottom) + 84px); }
+    #drive .row { width: 100%; gap: 8px; } #drive .row button:not(.round) { padding: 0 14px; }
+  }
+  @media (pointer: coarse) and (orientation: portrait) { #dash { bottom: calc(env(safe-area-inset-bottom) + 280px); } #steer button { width: 76px; } #pedals button { width: 62px; } }
+  @media (pointer: coarse) and (orientation: landscape) { .pad { bottom: calc(env(safe-area-inset-bottom) + 74px); } #extra { right: calc(max(14px, env(safe-area-inset-right)) + 164px); bottom: calc(env(safe-area-inset-bottom) + 74px); } #drive .row { justify-content: center; } #dash { bottom: calc(env(safe-area-inset-bottom) + 70px); } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
-  /* the bottom of the picture is the whale's head: what there is to read goes to the top */
-  #ride { justify-content: flex-start; padding-top: max(18px, calc(env(safe-area-inset-top) + 8px)); }
-  #ride .row { margin-top: auto; transition: opacity .6s; }
-  #ride.idle .row { opacity: 0; pointer-events: none; }
-  .tip { transition: opacity .6s; } .tip.gone { opacity: 0; }
-  #surge { display: none; position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: calc(env(safe-area-inset-bottom) + 140px); width: 92px; height: 92px; padding: 0 12px; white-space: normal; line-height: 1.25; touch-action: none; }
-  #surge.on { background: rgba(255, 243, 221, .9); color: #10242c; }
-  @media (orientation: landscape) { #surge { bottom: calc(env(safe-area-inset-bottom) + 86px); } }
-  @media (pointer: coarse) { #surge { display: block; } }
-  @media (max-width: 480px) { #toride { display: none; } #free .row, #ride .row { gap: 8px; } #free .row button, #ride .row button { padding: 0 14px; } #free .row .round, #ride .row .round { padding: 0; } }
-
-  #fallback { position: fixed; inset: 0; background: #0e2530; }
+  #fallback { position: fixed; inset: 0; background: #1c120b; }
   #fallback video { object-fit: contain; }
   #fallback p { position: fixed; left: 16px; right: 16px; top: 12px; text-align: center; margin: 0; }
   #fallback a { color: #e9b96b; }
@@ -89,12 +97,11 @@
 </div>
 
 <div id="start" class="screen shade" hidden>
-  <h1>sky whale</h1>
-  <p>one minute, one take. turn your sound on.</p>
+  <h1>coast run</h1>
+  <p>a red car, an empty cliff road, the last hour of sun. turn your sound on.</p>
   <div class="row">
-    <button id="play" class="primary"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.500z"/></svg>play</button>
-    <button id="mount">ride the whale</button>
-    <button id="skip">fly it yourself</button>
+    <button id="play" class="primary"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.500z"/></svg>play the film</button>
+    <button id="take">drive it yourself</button>
   </div>
 </div>
 
@@ -104,36 +111,34 @@
     <div id="track" aria-label="seek"><div><i></i></div></div>
     <span id="clock">0:00</span>
     <button class="round mute" aria-label="sound"></button>
-    <button id="toride">ride</button>
-    <button id="tofree">fly</button>
+    <button id="todrive">take the wheel</button>
   </div>
 </div>
 
-<div id="free" class="screen shade" hidden>
-  <p id="locktip" class="tip" hidden>click to steer with the mouse</p>
-  <p id="hint" class="hint"></p>
+<div id="drive" class="screen shade" hidden>
+  <p id="hint"></p>
   <div class="row">
-    <button id="toback" class="primary">ride the whale</button>
-    <button id="whale">fly next to the whale</button>
-    <button id="again">watch the film</button>
+    <button id="look">camera<span>chase</span></button>
+    <button id="reset">reset</button>
+    <button id="again">film</button>
     <button class="round mute" aria-label="sound"></button>
   </div>
-  <div id="lift">
-    <button id="up" aria-label="climb">▲</button>
-    <button id="down" aria-label="descend">▼</button>
+  <div id="dash" aria-hidden="true">
+    <svg viewBox="0 0 176 132"><path pathLength="100" d="M22 122 A78 78 0 1 1 154 122"/><path id="revs" pathLength="100" d="M22 122 A78 78 0 1 1 154 122"/></svg>
+    <span id="speed">0</span><small>km/h</small><span id="gear">1</span>
   </div>
-</div>
-
-<div id="ride" class="screen shade" hidden>
-  <p id="ridehint" class="hint"></p>
-  <p id="ridetip" class="tip" hidden>click to steer with the mouse</p>
-  <div class="row">
-    <button id="off">get off</button>
-    <button id="chase">look from behind</button>
-    <button id="ridefilm">watch the film</button>
-    <button class="round mute" aria-label="sound"></button>
+  <div id="steer" class="pad">
+    <button data-hold="left" aria-label="steer left"><svg viewBox="0 0 24 24"><path d="M15.500 4 7 12l8.500 8z"/></svg></button>
+    <button data-hold="right" aria-label="steer right"><svg viewBox="0 0 24 24"><path d="M8.500 4 17 12l-8.500 8z"/></svg></button>
   </div>
-  <button id="surge">hold to surge</button>
+  <div id="pedals" class="pad">
+    <button data-hold="stop">brake</button>
+    <button data-hold="go" id="gas">gas</button>
+  </div>
+  <div id="extra" class="pad">
+    <button data-hold="hand">slide</button>
+    <button data-hold="boost">boost</button>
+  </div>
 </div>
 
 <div id="fallback" hidden>
@@ -145,8 +150,8 @@
 <!-- star-toast: asks once, after 2 minutes of play, for a GitHub star -->
 <script>
 (function () {
-  var REPO = "https://github.com/StarKnightt/sky-whale";
-  var KEY = "starToast:sky-whale";
+  var REPO = "https://github.com/StarKnightt/coast-run";
+  var KEY = "starToast:coast-run";
   try {
     var q = new URLSearchParams(location.search);
     if (q.get("hud") === "0" || q.has("record") || q.has("nostar")) return;
