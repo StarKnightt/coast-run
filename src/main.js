@@ -70,12 +70,12 @@ async function main() {
   const u = post.u;
 
   /** One picture: the world at `time` with the car as `car` says, seen from `pose`; the `prev` pair is a sixtieth of a second before. */
-  function draw({ time, car, prevCar = car, pose, prevPose = pose, shutter = 0, output = null, reset = false, blend }) {
+  function draw({ time, car, prevCar = car, pose, prevPose = pose, shutter = 0, output = null, reset = false, blend, live = null, sides = 6 }) {
     U.time.value = time;
     placeCamera(camera, pose);
     placeCamera(prevCamera, prevPose);
     U.camPos.value.copy(camera.position);
-    world.update(time, camera, car);
+    world.update(time, camera, car, { live, shutter: shutter / 60, sides });
     const e = camera.matrixWorld.elements;
     u.cam.value.copy(camera.position);
     u.right.value.set(e[0], e[1], e[2]);

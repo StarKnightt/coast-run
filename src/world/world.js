@@ -18,11 +18,15 @@ import { buildBirds } from '../life/birds.js';
 import { rng } from '../core/math.js';
 import { buildTerrain, buildCoastMap } from './terrain.js';
 import { buildRoad } from '../road/road.js';
+import { Probe } from '../car/probe.js';
+import { Car } from '../car/car.js';
+import { Traffic } from '../car/traffic.js';
 
 export class World {
   constructor(renderer) {
     this.renderer = renderer;
     this.scene = new THREE.Scene();
+    this.eye = new THREE.Vector3();
   }
 
   async build(progress = () => {}) {
@@ -78,6 +82,15 @@ export class World {
     this.birds = buildBirds(this.boats.working);
     this.scene.add(this.people.mesh, this.birds.mesh);
 
+    progress(0.86, 'warming the engine');
+    await breathe();
+    this.probe = new Probe(r, this.scene, config.probe);
+    this.car = await new Car().build(deps, this.probe);
+    this.traffic = await new Traffic().build(deps, this.probe);
+    this.scene.add(this.car.group, this.traffic.group, ...this.traffic.parked);
+    for (const m of [...this.car.casters, ...this.traffic.casters]) this.carShadow.add(m);
+    for (const m of this.traffic.parked) { this.shadow.add(m); m.updateMatrixWorld(true); }
+
     this.ocean = new OceanSurface({ ...deps, sim: this.sim, coast: this.coast });
     this.scene.add(this.sky.mesh, this.ocean.mesh);
     U.waveAmp.value.set(0.62, 0.72, 1);
@@ -93,17 +106,23 @@ export class World {
     return mesh;
   }
 
-  /** `car`: where the car is and what it is doing at t, as film/run or the driver gives it. */
-  update(t, camera, car) {
+  /**
+   * `car`: where the car is and what it is doing at t, as car/run or the driver gives it. `live`: seconds since the last
+   * picture on a drive, or null in the film. `shutter`: how long it is open. `sides`: how many sides of the car's mirror to renew.
+   */
+  update(t, camera, car, { live = null, shutter = 0, sides = 6 } = {}) {
     U.carMatrix.value.copy(car.matrix);
     U.carInv.value.copy(car.matrix).invert();
+    this.car.update(car, shutter);
+    if (live === null) this.traffic.film(t, car);
     this.carShadow.render(car.pos);
-    for (const p of this.plants) if (p.reach) p.visible = p.boundingSphere ? p.boundingSphere.distanceToPoint(camera.position) < p.reach : true;
+    for (const p of this.plants) if (p.reach) p.visible = p.boundingSphere.distanceToPoint(camera.position) < p.reach;
     this.boats.update(t, this.ocean.wakes);
     this.people.update(t, car.pos);
     this.birds.update(t);
     this.sim.update(t);
     this.sky.update(camera);
     this.ocean.update(camera);
+    this.probe.update(this.eye.copy(car.pos).addScaledVector(car.up, 0.75), this.unmirrored ??= [this.car.group, this.traffic.group, ...this.traffic.parked, this.people.mesh, this.birds.mesh, ...this.plants.filter((p) => p.reach)], sides);
   }
 }
