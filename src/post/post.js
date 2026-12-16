@@ -66,10 +66,11 @@ fn blurred(p: vec2f, res: vec2f, src: texture_2d<f32>, s: sampler,
         // does this bit of it really pass over here while the shutter is open?
         let b = prevVP * vec4f(ep, 1.0);
         let run = min(length(at - vec2f(b.x / b.w * 0.5 + 0.5, 0.5 - b.y / b.w * 0.5)) * amount, 0.12);
-        if (b.w > 0.0 && length(at - uv) < run * 0.5) { veil += vec4f(e.rgb, 1.0) * min(long / f32(m) / run, 1.0); }
+        if (b.w > 0.0 && length(at - uv) < run * 0.5) { veil += vec4f(e.rgb / (1.0 + 0.35 * max(e.r, max(e.g, e.b))), 1.0) * min(long / f32(m) / run, 1.0); }
       }
     }
   }
+  if (veil.a > 0.0) { let m = max(veil.r, max(veil.g, veil.b)) / veil.a; veil = vec4f(veil.rgb / max(1.0 - 0.35 * m, 0.1), veil.a); }
   if (veil.a > 1.0) { veil /= veil.a; }
   if (q.w <= 0.0) { return vec4f(c.rgb * (1.0 - veil.a) + veil.rgb, c.a); }
   let prev = vec2f(q.x / q.w * 0.5 + 0.5, 0.5 - q.y / q.w * 0.5);
@@ -93,10 +94,12 @@ fn blurred(p: vec2f, res: vec2f, src: texture_2d<f32>, s: sampler,
       let ep = cam + normalize(fwd + right * nd.x * tanh.x + up * nd.y * tanh.y) * exp(e.a - 2.0);
       if (exp(e.a - 2.0) < dist && onCar(ep, rideInv)) { w = 0.0; }
     }
+    // one burning lamp in the row must not decide the whole smear
+    w /= 1.0 + 0.35 * max(e.r, max(e.g, e.b));
     sum += e.rgb * w;
     wsum += w;
   }
-  if (wsum < 0.5) { return vec4f(c.rgb * (1.0 - veil.a) + veil.rgb, c.a); }
+  if (wsum < 0.02) { return vec4f(c.rgb * (1.0 - veil.a) + veil.rgb, c.a); }
   return vec4f(sum / wsum * (1.0 - veil.a) + veil.rgb, c.a);
 }
 `);

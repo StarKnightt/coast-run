@@ -126,7 +126,10 @@ fn waterShade(wp: vec3f, base: vec2f, cam: vec3f,
       let cq = coastAt(coast, sc, box, q.xz);
       if (cq.x > 1.0 && q.y < cq.x + 5.0) {
         // the town and the cliffs, smeared into one warm tone
-        refl = mix(vec3f(0.3, 0.2, 0.125), vec3f(0.1, 0.095, 0.055), smoothstep(0.4, 0.6, cq.z)) * (SKYAMB * 0.9 + SUNCOL * 0.17);
+        let shoreCol = mix(vec3f(0.21, 0.155, 0.11), vec3f(0.07, 0.075, 0.05), smoothstep(0.4, 0.6, cq.z)) * (SKYAMB * 0.9 + SUNCOL * 0.13);
+        // only the fronts of the ripples hold it; their backs still show the sky, so it lies there in broken streaks
+        let torn = textureSampleLevel(nz, sr, wp.xz * vec2f(0.11, 0.31) + time * vec2f(0.006, 0.011), 0.0).r * 0.6 + textureSampleLevel(nz, sr, wp.xz * vec2f(0.031, 0.083), 0.0).g * 0.4;
+        refl = mix(refl * vec3f(0.42, 0.52, 0.56), shoreCol, 0.16 + 0.62 * smoothstep(0.44, 0.60, torn));
         break;
       }
       t *= 1.42;
@@ -146,7 +149,7 @@ fn waterShade(wp: vec3f, base: vec2f, cam: vec3f,
   let through = exp(-vec3f(0.42, 0.15, 0.13) * (path + depth) * 0.9);
   let deepness = smoothstep(0.8, 5.0, depth);
   // deep water is a dark ink blue; only the last few metres by the sand go green
-  let scatter = mix(vec3f(0.005, 0.05, 0.055), mix(vec3f(0.002, 0.0125, 0.032), vec3f(0.006, 0.031, 0.031), silt * (1.0 - smoothstep(7.0, 16.0, depth))), max(deepness, silt));
+  let scatter = mix(vec3f(0.005, 0.05, 0.055), mix(vec3f(0.002, 0.0125, 0.032), vec3f(0.006, 0.044, 0.046), silt * (1.0 - smoothstep(7.0, 16.0, depth))), max(deepness, silt));
   var body = (bed * through * 0.55 + scatter * (1.0 - exp(-path * 0.22)) * 0.8) * down * 0.62;
 
   // sun coming through the thin tops of the waves

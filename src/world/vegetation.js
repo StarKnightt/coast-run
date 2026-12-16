@@ -121,6 +121,8 @@ fn leafShade(wp: vec3f, nrm: vec3f, uvv: vec2f, part: vec2f, cam: vec3f, leaves:
   let shadow = sunAt(wp + n * 0.9, 1.8, smat, smap, sh, wmat, wmap, cmat, cmap);
   let tint = fract(sin(dot(floor(wp.xz * 0.21), vec2f(12.9898, 78.233))) * 43758.5453);
   var albedo = tex.rgb / max(tex.a, 0.35) * mix(vec3f(0.66, 0.72, 0.62), vec3f(1.1, 0.96, 0.74), tint) * mix(0.42, 1.0, part.y);
+  // leaves by a dry coast are nearer grey than paint
+  albedo = mix(vec3f(dot(albedo, vec3f(0.3, 0.6, 0.1))), albedo, 0.64);
   if (part.x < 0.5) { albedo = vec3f(0.12, 0.08, 0.052) * (0.8 + 0.4 * tint); }
   let wrap = clamp((dot(n, SUN) + 0.3) / 1.3, 0.0, 1.0);
   let through = pow(max(dot(-V, SUN), 0.0), 3.0) * 0.45 * part.x;

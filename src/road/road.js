@@ -27,10 +27,17 @@ fn roadShade(wp: vec3f, nrm: vec3f, q: vec2f, info: vec4f, cam: vec3f, hmap: tex
   let a = textureSample(nz, sr, wp.xz * 0.021);
   let b = textureSample(nz, sr, wp.xz * 0.133 + vec2f(0.3, 0.7));
   let c = textureSample(nz, sr, wp.xz * 0.71);
-  let d = textureSample(nz, sr, wp.xz * 3.1);
-  let dx = textureSample(nz, sr, wp.xz * 3.1 + vec2f(0.013, 0.0));
-  let dz = textureSample(nz, sr, wp.xz * 3.1 + vec2f(0.0, 0.013));
-  let e = textureSample(nz, sr, wp.xz * 9.7 + vec2f(0.1, 0.4));
+  // the small stones: laid twice at an angle to each other, now one and now the other on top, or the eye finds the grid
+  let t1 = vec2f(wp.x * 0.819 + wp.z * 0.574, wp.z * 0.819 - wp.x * 0.574) * 2.63;
+  let t2 = vec2f(wp.x * 0.407 - wp.z * 0.914, wp.z * 0.407 + wp.x * 0.914) * 3.37;
+  let pick = smoothstep(0.44, 0.56, c.a * 0.5 + b.g * 0.5);
+  let d = mix(textureSample(nz, sr, t1), textureSample(nz, sr, t2), pick);
+  let dx = mix(textureSample(nz, sr, t1 + vec2f(0.0107, -0.0075)), textureSample(nz, sr, t2 + vec2f(0.0053, 0.0119)), pick);
+  let dz = mix(textureSample(nz, sr, t1 + vec2f(0.0075, 0.0107)), textureSample(nz, sr, t2 + vec2f(-0.0119, 0.0053)), pick);
+  // the grains: two sizes at two angles multiplied together, so that neither one's repeat can be seen
+  let e0 = textureSample(nz, sr, t1 * 1.93 + vec2f(0.1, 0.4));
+  let e1 = textureSample(nz, sr, t2.yx * 1.17 + vec2f(0.7, 0.2));
+  let e = clamp((e0 + e1 - 1.0) * 0.8 + 0.5, vec4f(0.0), vec4f(1.0));
   // long streaks the way the traffic runs
   let run = textureSample(nz, sr, vec2f(u * 0.31, s * 0.012));
   let slide = textureSample(nz, sr, vec2f(u * 0.2 + sin(s * 0.045) * 0.12, s * 0.004 + 0.3));
@@ -110,7 +117,7 @@ fn roadShade(wp: vec3f, nrm: vec3f, q: vec2f, info: vec4f, cam: vec3f, hmap: tex
   col = mix(col, mix(vec3f(0.17, 0.1, 0.035), vec3f(0.09, 0.085, 0.03), e.r), litter * 0.8);
 
   var n = normalize(nrm);
-  let bump = vec2f(dx.r - d.r, dz.r - d.r) * 0.55 * close * (1.0 - tar * 0.8) + vec2f(dx.a - d.a, dz.a - d.a) * 0.4 * close * chip;
+  let bump = vec2f(dx.r - d.r, dz.r - d.r) * 0.36 * close * (1.0 - tar * 0.8) + vec2f(dx.a - d.a, dz.a - d.a) * 0.4 * close * chip;
   n = normalize(n - vec3f(bump.x, 0.0, bump.y));
 
   let shadow = sunAt(wp + vec3f(0.0, 0.05, 0.0), 1.0, smat, smap, sh, wmat, wmap, cmat, cmap);
@@ -138,7 +145,7 @@ fn roadShade(wp: vec3f, nrm: vec3f, q: vec2f, info: vec4f, cam: vec3f, hmap: tex
   let vis = 0.25 / ((NoV * (1.0 - k) + k) * (NoL * (1.0 - k) + k));
   let polish = (1.0 - dusty * 0.8) * (1.0 - weed);
   // only the worn tops of the stones shine: a glitter close by, a dull bloom further off, less of it where rubber lies
-  let glint = mix(0.8, 0.25 + 1.6 * smoothstep(0.42, 0.72, e.r * 0.5 + d.r * 0.5), close) * (1.0 - track * 0.35) * (1.0 - inCut * 0.4);
+  let glint = mix(0.8, 0.5 + 0.7 * smoothstep(0.36, 0.74, e.r * 0.7 + d.r * 0.3), close) * (1.0 - track * 0.35) * (1.0 - inCut * 0.4);
   out += SUNCOL * min(D * F * vis, 2.4) * glint * NoL * shadow * polish;
   let R = reflect(-V, normalize(mix(vec3f(0.0, 1.0, 0.0), n, 0.5)));
   let Fs = (0.04 + (max(1.0 - r, 0.04) - 0.04) * pow(1.0 - NoV, 5.0)) / (1.0 + al * 3.5);
@@ -342,6 +349,13 @@ function townRoad(blocks, rand, detail, at) {
       const a = P(s, k + side * 0.18), b = P(e, side * (r1.hw + 0.18)), A = P(s, k + side * 2.4), B = P(e, side * (r1.hw + 2.4));
       a[1] = A[1] = r.y + 0.09; b[1] = B[1] = r1.y + 0.09;
       m.face(side > 0 ? [a, A, B, b] : [A, a, b, B], tone(PAVE, 0.75 + rand() * 0.3), MAT.cobble);
+      const low = Math.min(groundHeight(A[0], A[2]), groundHeight(B[0], B[2]));
+      if (low < r.y - 0.5) {
+        const d = [A[0], low - 0.8, A[2]], D = [B[0], low - 0.8, B[2]];
+        m.face(side > 0 ? [A, d, D, B] : [d, A, B, D], tone(STONE, 0.85 + rand() * 0.2), MAT.stone);
+        // somewhere to lean, until the first house takes over
+        if (s < AT.gate + 26) block(m, s, e, side * (r.hw + 2.02), side * (r.hw + 2.4), 0.02, 0.95, tone(STONE, 1.0 + rand() * 0.15), MAT.stone, true);
+      }
     }
   }
   if (detail < 0.5) return;

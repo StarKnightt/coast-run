@@ -27,8 +27,11 @@ export class Probe {
     U.camPos.value.copy(at);
     this.cube.position.copy(at);
     this.cube.updateMatrixWorld(true);
-    const mips = this.rt.texture.generateMipmaps;
-    this.rt.texture.generateMipmaps = false;
+    // the smaller copies are made once, after the last side. But the very first draw has to ask for them, or the cube is
+    // made without room for any and every soft look into it comes back razor sharp
+    const mips = true;
+    this.rt.texture.generateMipmaps = !this.made;
+    this.made = true;
     for (let i = 0; i < count; i++) {
       const side = this.next;
       this.next = (side + 1) % 6;

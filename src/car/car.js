@@ -14,7 +14,7 @@ export async function loadModel(url) {
   return out;
 }
 
-const RED = [0.245, 0.0070, 0.0085], LEATHER = [0.22, 0.105, 0.045];
+const RED = [0.235, 0.0110, 0.0120], LEATHER = [0.22, 0.105, 0.045];
 const WHEELS = [['front', FRONT, -0.812, 0.342], ['front', FRONT, 0.812, 0.342], ['rear', REAR, -0.80, 0.356], ['rear', REAR, 0.80, 0.356]];
 // it sits this much lower on its springs than it was drawn
 const LOW = 0.022;

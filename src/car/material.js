@@ -56,6 +56,10 @@ fn carShade(wp: vec3f, lp: vec3f, nrm: vec3f, fx: vec4f, cam: vec3f, paint: vec3
   let V = toEye / dist;
   var n = normalize(nrm);
   if (dot(n, V) < 0.0) { n = normalize(n - V * dot(n, V) * 1.02); }
+  // where the surface turns faster than the pixels can follow, its highlight is spread out instead of sparkling
+  let turnX = dpdx(nrm);
+  let turnY = dpdy(nrm);
+  let fold = min(dot(turnX, turnX) + dot(turnY, turnY), 0.25);
   let ao = fx.x;
   let kind = i32(fx.y * 255.0 + 0.5);
   var alb = vec3f(0.02);
@@ -67,15 +71,15 @@ fn carShade(wp: vec3f, lp: vec3f, nrm: vec3f, fx: vec4f, cam: vec3f, paint: vec3
   switch (kind) {
     case 0: { alb = paint; rough = 0.34; coat = 1.0; flake = 1.0; }
     case 1: { alb = vec3f(0.004, 0.005, 0.005); rough = 0.03; coat = 1.0; }
-    case 2: { alb = vec3f(0.008, 0.008, 0.009); rough = 0.3; coat = 1.0; }
-    case 3: { alb = vec3f(0.017, 0.017, 0.018); rough = 0.52; }
+    case 2: { alb = vec3f(0.011, 0.011, 0.012); rough = 0.42; coat = 0.22; }
+    case 3: { alb = vec3f(0.011, 0.011, 0.0115); rough = 0.55; }
     case 4: { alb = vec3f(0.010); rough = 0.5; }
     case 5: { alb = vec3f(0.008, 0.009, 0.011); rough = 0.04; coat = 1.0; }
     case 6: { alb = vec3f(0.8); rough = 0.1; coat = 1.0; glow = vec3f(1.0, 0.93, 0.8) * lights.x; }
     case 7: { alb = vec3f(0.3, 0.006, 0.004); rough = 0.1; coat = 1.0; glow = vec3f(1.0, 0.045, 0.012) * lights.y; }
     case 8: { alb = vec3f(0.42, 0.38, 0.34); rough = 0.28; metal = 1.0; }
     case 9: { alb = vec3f(0.020, 0.019, 0.018); rough = 0.78; }
-    case 10: { alb = vec3f(0.115, 0.112, 0.110); rough = 0.42; metal = 1.0; coat = 0.35; }
+    case 10: { alb = vec3f(0.115, 0.112, 0.110); rough = 0.46; metal = 1.0; }
     case 11: { alb = vec3f(0.62, 0.33, 0.012); rough = 0.35; coat = 0.6; }
     case 12: { alb = vec3f(0.002); rough = 1.0; }
     case 13: { alb = vec3f(0.80, 0.80, 0.76); rough = 0.4; }
@@ -122,16 +126,19 @@ fn carShade(wp: vec3f, lp: vec3f, nrm: vec3f, fx: vec4f, cam: vec3f, paint: vec3
     }
     alb *= 0.8 + 0.5 * textureSampleLevel(nz, sr, vec2f(atan2(lp.y, lp.x) * 0.16, r * 2.0), 0.0).r * (1.0 - lights.z);
   }
+  // the maker's name turns into a faint ring with the rest of the tyre
+  if (kind == 23) { alb = mix(alb, vec3f(0.021, 0.020, 0.019), lights.z); rough = mix(rough, 0.78, lights.z); }
   // the road's dust on everything low
   let dirt = textureSample(nz, sr, lp.xz * 0.9 + lp.y * 0.7);
-  let low = smoothstep(0.55, 0.12, lp.y) * (0.35 + 0.9 * dirt.r) * grime;
+  // an even film on polished paint: in patches it breaks the mirror up and the body looks dented
+  let low = smoothstep(0.55, 0.12, lp.y) * select(0.35 + 0.9 * dirt.r, 0.22, kind == 0) * grime;
   if (kind != 9 && kind < 12) {
     alb = mix(alb, vec3f(0.17, 0.13, 0.085), low * 0.34);
     rough = mix(rough, 0.8, low * 0.5);
     coat *= 1.0 - low * 0.75;
   }
 
-  let sun = sunAt(wp + n * 0.012, 0.8, smat, smap, sh, wmat, wmap, cmat, cmap);
+  let sun = sunAt(wp + n * 0.022, 0.8, smat, smap, sh, wmat, wmap, cmat, cmap);
   let day = daylight(wp);
   let NoL = max(dot(n, SUN), 0.0);
   let NoV = max(dot(n, V), 0.015);
@@ -149,7 +156,7 @@ fn carShade(wp: vec3f, lp: vec3f, nrm: vec3f, fx: vec4f, cam: vec3f, paint: vec3
   var diffuse = alb * (1.0 - metal);
   var out = diffuse * (direct + amb);
   // paint in the shade is still paint: pigment lit by the whole sky, not a dark mirror
-  if (kind == 0) { out = diffuse * (direct * 0.70 + amb * 1.75); }
+  if (kind == 0) { out = diffuse * (direct * 0.74 + amb * 1.0); }
   let R = reflect(-V, n);
   // the layer under the lacquer
   let Fb = F0 + (1.0 - F0) * pow(1.0 - VoH, 5.0);
@@ -171,12 +178,18 @@ fn carShade(wp: vec3f, lp: vec3f, nrm: vec3f, fx: vec4f, cam: vec3f, paint: vec3
   if (coat < 0.5 || metal > 0.5) { out += env * Fr * occl * near * mix(0.6, 1.0, metal); }
   if (coat > 0.0) {
     // sprayed lacquer is never quite flat
-    let peel = (textureSample(nz, sr, lp.xz * 5.3 + lp.y * 3.1).rg - 0.5) * 0.010 * close;
+    let peel = (textureSample(nz, sr, lp.xz * 5.3 + lp.y * 3.1).rg - 0.5) * 0.006 * close;
     let nc = normalize(n + vec3f(peel.x, 0.0, peel.y));
     let Rc = reflect(-V, nc);
     let Fc = 0.065 + 0.935 * pow(1.0 - max(dot(nc, V), 0.0), 5.0);
-    let hot = min(ggx(max(dot(nc, H), 0.0), 0.085) * smithV(NoV, max(NoL, 0.001), 0.085), 260.0) * (0.04 + 0.96 * pow(1.0 - VoH, 5.0));
-    let sky = mirrored(cube, cs, wp, Rc, 0.7, p0, p1, p2, p3, p4, p5).rgb + lampMirror(wp, Rc);
+    let gloss = sqrt(min(0.085 * 0.085 + fold * 0.5, 0.16));
+    let hot = min(ggx(max(dot(nc, H), 0.0), gloss) * smithV(NoV, max(NoL, 0.001), gloss), 260.0) * (0.04 + 0.96 * pow(1.0 - VoH, 5.0));
+    // two looks at the world, one clear and one through haze: a long soft change over each panel with the outline of things
+    // still in it. Sunlit walls are held back, or they lie on the bonnet like torn paper
+    let blur = lods - 6.5 + min(fold * 60.0, 2.5);
+    var sky = mirrored(cube, cs, wp, Rc, blur, p0, p1, p2, p3, p4, p5).rgb * 0.6 + mirrored(cube, cs, wp, Rc, blur + 2.2, p0, p1, p2, p3, p4, p5).rgb * 0.4;
+    sky = sky / (1.0 + dot(sky, vec3f(0.2126, 0.7152, 0.0722)) * 0.12);
+    sky += lampMirror(wp, Rc);
     out = out * (1.0 - Fc * coat) + (sky * Fc * mix(0.35, 1.0, occl) * mix(0.25, 1.0, near) + direct * hot) * coat;
   }
   out += glow;

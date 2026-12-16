@@ -354,9 +354,10 @@ parts.append(blade_of([(plan(y, .080 - .07 * (abs(y) / .9) ** 4), y * (1 + .012 
 for s in (1, -1):
     # sills
     xs = np.linspace(.965, -.865, 24)
-    edge = [.972 + .012 * math.sin(math.pi * k) + .012 * k for k in np.linspace(0, 1, 24)]
-    rings = [[(x, s * e, .094), (x, s * (e + .004), .106), (x, s * (e - .008), .118), (x, s * .935, .140), (x, s * .905, .185), (x, s * .80, .185), (x, s * .80, .094)] for x, e in zip(xs, edge)]
-    parts.append(outward(loft(rings, 'gloss', 40)))
+    # tucked under the door, drawn out of the body behind the front wheel and back into it before the rear one
+    swell = [smoothstep(0, .30, k) * (1 - smoothstep(.80, 1, k)) for k in np.linspace(0, 1, 24)]
+    rings = [[(x, s * .80, .096), (x, s * (.905 + .034 * w), .096), (x, s * (.916 + .040 * w), .102), (x, s * (.918 + .040 * w), .112), (x, s * (.914 + .030 * w), .124), (x, s * (.908 + .012 * w), .146), (x, s * .890, .180), (x, s * .80, .185)] for x, w in zip(xs, swell)]
+    parts.append(outward(loft(rings, 'plastic', 60)))
     # wheel wells
     for ax, rz, R in ((AXLE_F, RF, ARCH_F), (AXLE_R, RR, ARCH_R)):
         P, Fc, N, M = lathe([[R + .010, .965 if ax < 0 else .94], [R - .004, .70], [R - .02, .655], [.08, .645]], 'plastic', 56, 40, arc=(-.62, math.pi + .62))
@@ -398,9 +399,13 @@ parts.append(outward(loft(rings, 'plastic', 30)))
 for y in (-.56, -.335, -.112, .112, .335, .56):
     # thick at the root, thin at the edge, bent outward a little toward the tail
     bend_ = lambda x, z: y + (.030 * (y / .56) * clamp((-1.66 - x) / .5) ** 2) * (1 + clamp((.30 - z) / .2))
-    edge_ = [(-1.66, .150), (-1.85, .118), (-2.06, .126), (-2.17, .178), (-2.185, .235), (-2.16, .315), (-1.66, .25)]
-    r = [[(x, bend_(x, z) + e * (1 if z > .2 else .55), z) for x, z in edge_] for e in (-.010, .010)]
+    edge_ = [(-1.66, .150), (-1.85, .136), (-2.02, .158), (-2.105, .206), (-2.128, .262), (-2.128, .322), (-1.66, .25)]
+    r = [[(x, bend_(x, z) + e * (1 if z > .2 else .7), z) for x, z in edge_] for e in (-.008, .008)]
     parts.append(outward(loft(r, 'plastic', 20)))
+# and the walls that close it at either side, one piece with the bumper above
+for s in (1, -1):
+    ring = [(-1.62, .140), (-1.84, .146), (-2.00, .176), (-2.085, .236), (-2.095, .345), (-1.62, .33)]
+    parts.append(outward(loft([[(x, s * y, z) for x, z in ring] for y in (.722, .760)], 'plastic', 30)))
 # number plate, in the Italian way
 plate = join([box(0, 0, 0, .008, .50, .108, 'plate', .002), moved(text('CR 026 ST', .080, .0008, 'ink'), np.array([[0, 0, -1], [-1, 0, 0], [0, 1, 0]]), (-.0052, 0, 0)),
               box(-.0046, .232, 0, .0012, .034, .104, 'ink'), box(-.0046, -.232, 0, .0012, .034, .104, 'ink')])
@@ -425,7 +430,7 @@ def wheel(R, rim, width, n=20 if QUICK else 80):
     o.append((P, Fc, N, M) if facing > 0 else (P, Fc[:, ::-1], -N[:, ::-1], M))
     # a maker that does not exist, raised on the sidewall
     mid = lerp(rim, R, .60)
-    for word, a0 in (('LEVANTE', math.pi / 2), ('SPORT R', -math.pi / 2)):
+    for word, a0 in (('MARESOL', math.pi / 2), ('SPORT R', -math.pi / 2)):
         for k, ch in enumerate(word):
             if ch == ' ': continue
             a = a0 + (k - (len(word) - 1) / 2) * .135

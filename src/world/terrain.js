@@ -248,20 +248,20 @@ fn groundShade(wp: vec3f, nrm: vec3f, info: vec2f, cam: vec3f, hmap: texture_2d<
     // with an open joint between it and the next
     if (pix < 0.8 && steep > 0.05) {
       // bent only gently: joints in rock run nearly straight, and a strong bend curls them into rings
-      let q1 = tilt + rough3 * 0.1 + vec3f(far1.r - 0.5, far1.a - 0.5, far1.g - 0.4) * 5.0;
+      let q1 = tilt + rough3 * 0.035 + vec3f(far1.r - 0.5, far1.a - 0.5, far1.g - 0.4) * 5.0;
       let b1 = blocks(q1 / vec3f(7.2, 3.4, 7.2));
       let w1 = max(0.006 + 0.016 * smoothstep(0.4, 0.6, b.r), pix * 0.2);
       let k1c = (1.0 - smoothstep(0.22, 0.8, pix)) * mix(1.0, 0.3, smoothstep(0.4, 0.6, b.a));
       crack = (1.0 - smoothstep(w1 * 0.4, w1 * 1.7, b1.w)) * k1c;
-      facet = b1.xyz * 1.15 * k1c;
-      tone = 1.0 + (fract(b1.x * 7.3 + b1.z * 3.1) - 0.5) * 0.5 * k1c;
+      facet = b1.xyz * 1.5 * k1c;
+      tone = 1.0 + (fract(b1.x * 7.3 + b1.z * 3.1) - 0.5) * 0.2 * k1c;
       if (pix < 0.34) {
         let b2 = blocks((q1 + rough3 * 0.06) / vec3f(2.2, 1.1, 2.2) + 31.0);
         let w2 = max(0.008 + 0.03 * smoothstep(0.4, 0.62, b.a), pix * 0.55);
         let k2c = 1.0 - smoothstep(0.14, 0.34, pix);
         crack = max(crack, (1.0 - smoothstep(w2 * 0.4, w2 * 1.6, b2.w)) * 0.7 * k2c);
-        facet += b2.xyz * 0.7 * k2c;
-        tone *= 1.0 + (fract(b2.y * 5.7 + b2.z * 9.1) - 0.5) * 0.36 * k2c;
+        facet += b2.xyz * 1.0 * k2c;
+        tone *= 1.0 + (fract(b2.y * 5.7 + b2.z * 9.1) - 0.5) * 0.16 * k2c;
         if (pix < 0.09) {
           // close by, the blocks themselves are chipped
           let b3 = blocks((q1 + rough3 * 0.03) / vec3f(0.62, 0.34, 0.62) + 77.0);
@@ -280,7 +280,7 @@ fn groundShade(wp: vec3f, nrm: vec3f, info: vec2f, cam: vec3f, hmap: texture_2d<
   let joint = smoothstep(0.42, 0.29, h0);
   var rock = mix(vec3f(0.07, 0.065, 0.058), vec3f(0.17, 0.15, 0.125), smoothstep(0.3, 0.6, h0));
   rock = mix(rock, vec3f(0.17, 0.12, 0.078), smoothstep(0.52, 0.7, k1.a * 0.6 + fr.g * 0.4) * 0.4);
-  rock *= (1.0 - joint * 0.45) * (0.8 + 0.4 * c.a) * tone * (1.0 - crack * 0.3);
+  rock *= (1.0 - joint * 0.45) * (0.8 + 0.4 * c.a) * tone * (1.0 - crack * 0.12);
   // laid down in beds that run straight and slanting across the whole face, some harder and paler than others
   let lie = tilt.y + (far1.r - 0.5) * 6.0;
   let beds = smoothstep(0.36, 0.6, textureSampleLevel(nz, sr, vec2f(lie * 0.034, 0.31), 2.5).r);
@@ -316,7 +316,7 @@ fn groundShade(wp: vec3f, nrm: vec3f, info: vec2f, cam: vec3f, hmap: texture_2d<
   let bulge = clamp(dot(round1, round1), 0.0, 0.9);
   n = normalize(mix(n, normalize(nrm), clamp(isBig + isSmall, 0.0, 1.0)) * sqrt(1.0 - bulge) + round1 + (vec3f(c.r, c.a, fr.r) - 0.5) * 0.7 * (isBig + isSmall));
 
-  let sunlit = (1.0 - max(joint * 0.4, crack * 0.22) * steep) * sunHere;
+  let sunlit = (1.0 - max(joint * 0.4, crack * 0.10) * steep) * sunHere;
   let wrap = clamp((dot(n, SUN) + 0.12 * cover) / (1.0 + 0.12 * cover), 0.0, 1.0);
   let open = skyView(hmap, sr, wp, vec3f(0.0));
   let amb = mix(GNDAMB, SKYAMB, n.y * 0.5 + 0.5) * (0.2 + 0.8 * open) + vec3f(0.05, 0.03, 0.016) * (1.0 - open);

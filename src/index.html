@@ -74,10 +74,11 @@
   #extra { right: max(14px, env(safe-area-inset-right)); bottom: calc(env(safe-area-inset-bottom) + 218px); } #extra button { width: 70px; min-height: 48px; }
   @media (pointer: coarse) {
     .pad { display: flex; }
-    #dash { right: auto; left: 50%; transform: translateX(-50%) scale(.72); transform-origin: 50% 100%; bottom: calc(env(safe-area-inset-bottom) + 84px); }
+    /* up in the sky, out of the car's way and out from under the thumbs */
+    #dash { right: auto; bottom: auto; left: max(12px, env(safe-area-inset-left)); top: calc(env(safe-area-inset-top) + 58px); transform: scale(.66); transform-origin: 0 0; }
     #drive .row { width: 100%; gap: 8px; } #drive .row button:not(.round) { padding: 0 14px; }
   }
-  @media (pointer: coarse) and (orientation: portrait) { #dash { bottom: calc(env(safe-area-inset-bottom) + 280px); } #steer button { width: 76px; } #pedals button { width: 62px; } }
+  @media (pointer: coarse) and (orientation: portrait) { #steer button { width: 76px; } #pedals button { width: 62px; } }
   @media (pointer: coarse) and (orientation: landscape) { .pad { bottom: calc(env(safe-area-inset-bottom) + 74px); } #extra { right: calc(max(14px, env(safe-area-inset-right)) + 164px); bottom: calc(env(safe-area-inset-bottom) + 74px); } #drive .row { justify-content: center; } #dash { bottom: calc(env(safe-area-inset-bottom) + 70px); } }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 

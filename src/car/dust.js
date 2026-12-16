@@ -67,14 +67,19 @@ fn look(wp: vec3f, q: vec2f, at: vec4f, kind: vec4f, time: f32, cam: vec3f, nz: 
   }
   let r = length(q);
   let n = textureSampleLevel(nz, sr, q * 0.11 + vec2f(kind.y * 7.3, kind.y * 3.1) + age * 0.03, 0.0);
-  var a = smoothstep(1.0, 0.1, r + (n.r - 0.5) * 0.9) * (0.45 + 0.8 * n.g);
+  let fine = textureSampleLevel(nz, sr, q * 0.37 + vec2f(kind.y * 3.9, kind.y * 8.7) - age * 0.05, 0.0);
+  var a = smoothstep(1.0, 0.1, r + (n.r - 0.5) * 0.9 + (fine.r - 0.5) * 0.7) * (0.45 + 0.8 * n.g);
+  // smoke hangs in curds with gaps between them, not as one even bank
+  a *= mix(1.0, 0.35 + 1.1 * smoothstep(0.36, 0.62, fine.g * 0.55 + n.b * 0.45), smoothstep(0.3, 0.6, kind.z));
   a *= kind.z * smoothstep(0.0, 0.05, age) * pow(1.0 - age, 1.6);
   // never a wall of fog in front of the lens
   a *= smoothstep(0.6, 3.0, length(wp - cam));
   // burnt rubber is paler than road dust; the light that gets through is strongest where the cloud is thin
   let smoke = smoothstep(0.3, 0.6, kind.z);
   let tone = mix(vec3f(0.60, 0.50, 0.38), vec3f(0.74, 0.71, 0.67), smoke) * (1.0 - 0.35 * smoke * smoothstep(0.6, 0.0, r) * (0.5 + n.b));
-  let c = tone * (SUNCOL * sun * (0.16 + 0.10 * smoke + 0.75 * pow(mu, 5.0)) + mix(SKYAMB, GNDAMB, 0.4) * day * 1.1 + lampLight(wp) * 0.7);
+  // the top and the edge toward the sun are bright, its own shade gathers low down
+  let lit = mix(1.0, (0.42 + 0.85 * smoothstep(0.1, 1.9, wp.y - at.y)) * (0.75 + 0.5 * fine.r), smoke);
+  let c = tone * (SUNCOL * sun * lit * (0.16 + 0.10 * smoke + 0.75 * pow(mu, 5.0)) + mix(SKYAMB, GNDAMB, 0.4) * day * 1.1 + lampLight(wp) * 0.7);
   return vec4f(aerial(c, cam, wp), clamp(a, 0.0, 0.88));
 }
 `, [skyLib, shadowLib, tunnelLib]);
@@ -143,7 +148,7 @@ export class Dust {
       const dx = (px - ax) / gone, dz = (pz - az) / gone, half = gone / 2;
       const bite = clamp(Math.abs(c.slip) * 4 - 0.5) * smoothstep(2, 6, v) + (c.locked ? 0.8 * smoothstep(2, 8, v) : 0) + clamp(c.brake - 0.85) * 2 * smoothstep(6, 16, v);
       this.at.setXYZW(slot, (px + ax) / 2, (c.y + was.y) / 2 + 0.045, (pz + az) / 2, t);
-      this.vel.setXYZW(slot, dx, 0, dz, half + 0.012);
+      this.vel.setXYZW(slot, dx, 0, dz, half + 0.001);
       this.kind.setXYZW(slot, 3, r(6), clamp(bite * 0.8, 0, 0.8) < 0.05 ? 0 : clamp(bite * 0.8, 0, 0.8), st.count / st.rate);
       return;
     }
