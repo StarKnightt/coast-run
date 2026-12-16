@@ -63,6 +63,7 @@ Frame times only count when no game is running on this PC. Check with `nvidia-sm
 - World copied from sky-whale; whale, ride mode and near clouds removed. Road, walls, tunnel, second shadow map, town cleared.
 - Car and traffic modelled in Blender, live reflections, film drive, driving, dashboard, sound.
 - Road scan (`road-clear`) found the fountain, two villas and quay stones standing on the asphalt: moved.
+- Second road scan: a café umbrella in the square (s 1935), a mooring bollard (s 2255) and a lamp post (s 2373) reached into the lane: gone. Only pot leaves by the kerb are left at car height. Not seen in pictures yet.
 - Phones: three.js gives Android no comparison samplers, so every shadow shader failed there. Fixed in `src/sky/lib.js`.
   F:\sky-whale has the same fault and was not touched.
 

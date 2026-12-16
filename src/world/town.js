@@ -321,7 +321,9 @@ function square(blocks, rand, detail) {
   for (let i = 0; i < 8; i++) {
     const x = x0 + 3 + i * 5.4 + rand();
     if (Math.hypot(x - cx, rowZ(x, 3.06) - cz) < 5.4) continue;
-    cafe(blocks.at(x, rowZ(x, 3.1)), rand, x, y, rowZ(x, 3.06) + (rand() - 0.5));
+    // a table the road would run through is made but not placed, so everything after it stays as it was
+    const z = rowZ(x, 3.06) + (rand() - 0.5);
+    cafe(offRoad(x, z) > 2.2 ? blocks.at(x, rowZ(x, 3.1)) : new Mesher(), rand, x, y, z);
   }
   for (const [x, k] of [[x0 + 2, 2.5], [x1 - 2, 2.5], [4, 2.95], [23, 3.1]]) if (offRoad(x, rowZ(x, k)) > 1) gardenTree(blocks.at(x, rowZ(x, k)), rand, x, y, rowZ(x, k), 1.9);
   if (detail > 0.5) {
@@ -343,7 +345,8 @@ function quay(blocks, rand, detail) {
     for (let k = -2.45; k < 3; k += 1.2) if (offRoad(x + 3 + k, z - 0.3) > 0.7) m.box(k, QUAY - 0.06, -0.3, 1.15, 0.28 + rand() * 0.06, 0.62, tone(STONE, 0.95 + rand() * 0.4), MAT.dressed);
     m.face([[-3, QUAY + 0.06, -4], [3, QUAY + 0.06, -4], [3, QUAY + 0.06, -24], [-3, QUAY + 0.06, -24]], tone(PAVE, 0.85 + rand() * 0.2), MAT.cobble);
     const g = QUAY + 0.06;
-    if (rand() < 0.8) m.lathe(rand() * 3 - 1.5, -0.8, [[0.2, g], [0.15, g + 0.4], [0.25, g + 0.52], [0.01, g + 0.58]], 8, [0.05, 0.045, 0.04], MAT.metal);
+    const bollard = rand() < 0.8 ? rand() * 3 - 1.5 : null;
+    if (bollard !== null && offRoad(x + 3 + bollard, z - 0.8) > 0.5) m.lathe(bollard, -0.8, [[0.2, g], [0.15, g + 0.4], [0.25, g + 0.52], [0.01, g + 0.58]], 8, [0.05, 0.045, 0.04], MAT.metal);
     for (let slot = 0; slot < (detail > 0.5 ? 3 : 1); slot++) {
       const ix = -2.2 + slot * 2.2 + (rand() - 0.5) * 0.9, edge = -1.5 - rand() * 0.7;
       const what = rand();
@@ -390,7 +393,7 @@ function breakwater(blocks, rand) {
       // sea wall on the outer side
       const sx = cx + ((bz - az) / len) * 4.2, sz = cz - ((bx - ax) / len) * 4.2;
       if (roomFor(sx, sz, rot, len / parts + 1.5, 0.9) > 0.1) m.box(0, 3.1, -4.2, len / parts + 1.5, 1.25, 0.9, tone(STONE, 1 + rand() * 0.2), MAT.stone);
-      if (p % 3 === 1) lampPost(m, 0, 3.2, 4.2);
+      if (p % 3 === 1) lampPost(m, 0, 3.2, offRoad(cx + Math.sin(rot) * 4.2, cz + Math.cos(rot) * 4.2) > 0.25 ? 4.2 : 4.6);
       for (let k = 0; k < 15; k++) {
         const s = 1.3 + rand() * 1.9, side = k % 4 === 0 ? 1 : -1;
         boulder(m, rand, (rand() - 0.5) * 7, side < 0 ? -1.2 + rand() * 1.9 : -0.35 + rand() * 0.7, side * (5.6 + rand() * (side < 0 ? 4.4 : 1.1)), s);
