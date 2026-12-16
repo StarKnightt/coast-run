@@ -1,5 +1,5 @@
 // Everything a critic needs to judge a build, in one folder: each planned camera next to the closest reference
-// photos, zoomed cloud crops, the whale from all sides, and one whole swimming stroke.
+// photos, the car from all sides, and strips of the film as it moves.
 //   node tools/critic-set.mjs 1        -> .shots/critic1/
 import fs from 'node:fs';
 import path from 'node:path';
@@ -30,9 +30,8 @@ const stack = (files, cols, w, h, file) => {
 };
 const ref = (dir) => fs.readdirSync(path.join('refs', dir)).map((f) => path.join('refs', dir, f));
 const PAIRS = {
-  opening: ['beams', 'clouds'], emerging: ['clouds', 'whalebelly'], alongside: ['whaleside', 'hero'], eye: ['whaleskin', 'town'],
-  under: ['whalebelly', 'street'], street: ['street', 'whalebelly'], beach: ['beach', 'fluke'], harbour: ['harbour', 'whaleskin'],
-  back: ['harbour', 'sea'], sunpath: ['sea', 'whaleskin'], fluke: ['fluke', 'whaleside'], climb: ['fluke', 'clouds'], dive: ['clouds', 'beams'], ending: ['hero', 'clouds'],
+  opening: ['car', 'sea'], drone: ['cliffroad', 'carside'], wheel: ['carside', 'cliffroad'], tunnel: ['car'], burst: ['sea', 'cliffroad'], gate: ['hero', 'town'], street: ['street', 'car'],
+  square: ['townstreet', 'street'], lead: ['car', 'street'], lane: ['carside', 'street'], harbour: ['harbour', 'carside'], mole: ['harbour', 'sea'], ending: ['car', 'sea'],
 };
 
 let n = 0;
@@ -43,24 +42,18 @@ for (const [name, t] of Object.entries(SHOTS)) {
   const photos = PAIRS[name].flatMap((d) => ref(d).slice(0, 2)).slice(0, 3);
   stack([file, ...photos], 2, 960, 540, path.join(out, `pair-${name}.jpg`));
 }
-for (const [name, x, y] of [['opening', 300, 60], ['opening', 1050, 0], ['climb', 1250, 250], ['dive', 900, 250], ['ending', 250, 20], ['ending', 1150, 120]]) {
-  ff('-i', made[name], '-vf', `crop=640:360:${x}:${y},scale=1920:1080:flags=neighbor`, path.join(out, `zoom-${name}-${x}.png`));
-}
-// the whale from a camera carried along: [along (ahead +), up, right, look ahead], metres from its middle
-const ride = (t, o, fov) => page.evaluate(([t, o, fov]) => {
-  const p = window.__cr.poseAt(t).nodes, m = p[18].pos, a = p[4].pos, b = p[34].pos;
-  const l = Math.hypot(a.x - b.x, a.z - b.z), fx = (a.x - b.x) / l, fz = (a.z - b.z) / l;
-  const at = (f, u, r) => [m.x + fx * f - fz * r, m.y + u, m.z + fz * f + fx * r];
-  return window.__cr.frame(t, { cam: [...at(o[0], o[1], o[2]), ...at(o[3], o[4] ?? 0, 0), fov], shutter: 0 });
+// the car from a camera held beside it: [ahead, up, right, look ahead, look up, look right], metres, and the lens
+const beside = (t, o, fov) => page.evaluate(([t, o, fov]) => {
+  const c = window.__cr.filmCar(t), p = (a, u, r) => [0, 1, 2].map((i) => c.pos.getComponent(i) + c.fwd.getComponent(i) * a + c.up.getComponent(i) * u + c.right.getComponent(i) * r);
+  return window.__cr.frame(t, { cam: [...p(o[0], o[1], o[2]), ...p(o[3], o[4], o[5]), fov], shutter: 0 });
 }, [t, o, fov]);
-const VIEWS = { 'sunny-side': [2, 1, 46, 0], 'front': [38, 1, 17, 6], 'above': [-4, 44, 12, 0], 'behind': [-42, 7, 14, -4], 'below': [12, -26, 14, 4], 'head': [24, 0, 15, 12], 'flipper': [12, -3, 23, 6, -4], 'flukes': [-34, 8, 9, -17, 1] };
-for (const [name, v] of Object.entries(VIEWS)) { await ride(24, v, 48); await save(`whale-${name}`); }
-for (const [name, v] of [['side', [0, 0, 50, 0]], ['behind', [-46, 8, 16, -6]]]) {
-  const strip = [];
-  for (let i = 0; i < 9; i++) { await ride(29 + i * 0.8, v, 46); strip.push(await save(`stroke-${name}-${i}`)); }
-  stack(strip, 3, 960, 540, path.join(out, `stroke-${name}.jpg`));
-  for (const f of strip) fs.rmSync(f);
-}
+const VIEWS = { 'front-sun': [5, 6.2, 1.2, -3.6, 0.2, 0.4, 0, 36], 'rear-sun': [5, -6, 1.5, -3.8, 0, 0.5, 0, 36], 'front-shade': [26.6, 5.6, 1.1, 3.2, 0.2, 0.4, 0, 38], 'side': [30.5, 0.1, 1.0, -7.5, 0.1, 0.5, 0, 34], 'lamp': [5, 3.6, 0.9, -1.8, 1.7, 0.6, -0.5, 34], 'rear-close': [44, -4.2, 0.9, 1.2, -1.8, 0.65, 0.2, 40], 'wheel': [44, 1.5, 0.5, -3.0, 1.36, 0.36, -0.8, 30], 'above': [35.8, -3, 6, -4, 0, 0.3, 0, 38] };
+for (const [name, v] of Object.entries(VIEWS)) { await beside(v[0], v.slice(1, 7), v[7]); await save(`car-${name}`); }
+// the film every two thirds of a second
+const strip = [];
+for (let i = 0; i < 66; i++) { const t = 0.3 + i * 0.68; await page.evaluate((t) => window.__cr.frame(t, { run: 6 }), t); strip.push(await save(`s${String(i).padStart(2, '0')}`)); }
+for (let k = 0; k < 3; k++) stack(strip.slice(k * 22, k * 22 + 22), 4, 480, 270, path.join(out, `strip-${k + 1}.jpg`));
+for (const f of strip) fs.rmSync(f);
 console.log(fs.readdirSync(out).join('\n'));
 if (errors.length) await bye(1, errors.slice(0, 3).join('\n'));
 await bye(0);

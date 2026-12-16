@@ -66,10 +66,10 @@ function schedule(s) {
   const rand = rng(4711), engine = new EngineSound(s);
   const at = (t) => cameraAt(clamp(t, 0, FILM_LENGTH));
   let was = null, gear = 0, take = -1;
-  for (let i = 0; i < FILM_LENGTH * 40; i++) {
-    const t = i / 40, car = filmCar(t), pose = at(t), cut = CAMERA_CUTS.filter((c) => t >= c).length;
+  for (let i = 0; i < FILM_LENGTH * 30; i++) {
+    const t = i / 30, car = filmCar(t), pose = at(t), cut = CAMERA_CUTS.filter((c) => t >= c).length;
     engine.set(hearCar(pose, car), t, cut !== take ? 0.002 : 0.02);
-    if (i % 4 === 0) s.set(listen(pose, car, t), t);
+    if (i % 3 === 0) s.set(listen(pose, car, t), t);
     if (gear && car.gear !== gear && cut === take) { const h = hearCar(pose, car); engine.change(t, h.near, h.pan, car.gear > gear); }
     gear = car.gear;
     take = cut;
@@ -77,7 +77,7 @@ function schedule(s) {
     passing(was, car, others, (kind, v) => flick(s, t, kind, v));
     was = { s: car.s, others: others.map((o) => o - car.s) };
     // the scooter's little engine as it is caught and left behind
-    if (i % 4 === 0) { const n = scooter(pose, t); s.buzz(n.near, n.pan, n.v, t); }
+    if (i % 3 === 0) { const n = scooter(pose, t); s.buzz(n.near, n.pan, n.v, t); }
   }
   // the bell as the town comes up, again from the end of the mole
   for (const [from, n] of [[16.2, 4], [38.4, 3]]) for (let i = 0; i < n; i++) { const t = from + i * 2.15, h = hear(at(t), BELL, 420); s.bell(t, 0.015 + h.near * 0.13, h.pan * 0.7); }

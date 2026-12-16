@@ -9,10 +9,10 @@ const AT_RPM = 6000, CYCLES = 16, CYLINDERS = 10;
 /** One loop of engine: `hard` 1 with the foot down, 0 off it; `breath` gives only the air rushing through. */
 function loop(ctx, hard, breath = false) {
   const rate = ctx.sampleRate, period = 120 / AT_RPM, n = Math.round(period * CYCLES * rate), buf = ctx.createBuffer(1, n, rate), d = buf.getChannelData(0), r = rng(77 + hard * 5);
-  const each = Array.from({ length: CYLINDERS }, (_, i) => 1 + (i % 2 ? -0.16 : 0.1) + (r() - 0.5) * lerp(0.5, 0.2, hard));
+  const each = Array.from({ length: CYLINDERS }, (_, i) => 1 + (i % 2 ? -0.3 : 0.16) + (i % 5 === 0 ? 0.22 : 0) + (r() - 0.5) * lerp(0.6, 0.34, hard));
   const fall = lerp(0.0011, 0.00062, hard), rise = lerp(0.00022, 0.00007, hard);
   for (let c = 0; c < CYCLES; c++) for (let i = 0; i < CYLINDERS; i++) {
-    const at = ((c + i / CYLINDERS) * period + (r() - 0.5) * lerp(0.00022, 0.00006, hard) + (i % 2) * 0.00013) * rate, loud = each[i] * (1 + (r() - 0.5) * lerp(0.35, 0.12, hard)), long = Math.ceil(fall * 9 * rate);
+    const at = ((c + i / CYLINDERS) * period + (r() - 0.5) * lerp(0.00022, 0.00006, hard) + (i % 2) * 0.00034) * rate, loud = each[i] * (1 + (r() - 0.5) * lerp(0.35, 0.12, hard)), long = Math.ceil(fall * 9 * rate);
     let low = 0;
     for (let k = 0; k < long; k++) {
       const t = k / rate, e = Math.exp(-t / fall) * (1 - Math.exp(-t / rise)), j = (Math.floor(at) + k + n) % n;
@@ -53,7 +53,7 @@ export class EngineSound {
     this.drive.connect(tear);
     // the pipes
     let node = tear;
-    for (const [type, f, q, db] of [['peaking', 118, 1.1, 7], ['peaking', 430, 1.6, 5], ['peaking', 1150, 1.8, 5.5], ['peaking', 2750, 1.6, 4], ['highshelf', 6500, 0.7, -5]]) {
+    for (const [type, f, q, db] of [['peaking', 140, 0.8, 9], ['peaking', 430, 1.6, 5], ['peaking', 1150, 1.8, 5.5], ['peaking', 2750, 1.6, 4], ['highshelf', 6500, 0.7, -5]]) {
       const b = s.filter(type, f, q);
       b.gain.value = db;
       node.connect(b);
@@ -105,7 +105,7 @@ export class EngineSound {
    * e = { rpm, load 0..1, v, slide 0..1, scrape 0..1, near (1 = a chase car's distance), pan, behind 0..1, tunnel 0..1 }
    */
   set(e, at, glide = 0.02) {
-    const to = (p, v, g = glide) => p.setTargetAtTime(v, at, g), x = e.rpm / AT_RPM, high = clamp(e.rpm / REDLINE);
+    const to = (p, v, g = glide) => this.s.move(p, v, at, g), x = e.rpm / AT_RPM, high = clamp(e.rpm / REDLINE);
     to(this.hard.playbackRate, x, 0.012); to(this.soft.playbackRate, x, 0.012); to(this.breath.playbackRate, x, 0.012);
     to(this.hardLevel.gain, smoothstep(0.05, 0.75, e.load));
     to(this.softLevel.gain, lerp(0.95, 0.3, smoothstep(0.1, 0.8, e.load)));

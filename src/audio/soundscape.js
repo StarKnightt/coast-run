@@ -73,15 +73,23 @@ export class Soundscape {
 
   /** How near a scooter is, where, and how fast it goes. */
   buzz(near, pan, v, at) {
-    this.putterLevel.gain.setTargetAtTime(near * 0.3, at, 0.08);
-    this.putterPan.pan.setTargetAtTime(clamp(pan, -0.9, 0.9), at, 0.08);
-    this.putter.frequency.setTargetAtTime(82 + v * 5, at, 0.2);
+    this.move(this.putterLevel.gain, near * 0.3, at, 0.08);
+    this.move(this.putterPan.pan, clamp(pan, -0.9, 0.9), at, 0.08);
+    this.move(this.putter.frequency, 82 + v * 5, at, 0.2);
   }
 
   gain(v) {
     const g = this.ctx.createGain();
     g.gain.value = v;
     return g;
+  }
+
+  /** Send a dial somewhere, unless it is as good as there: a film of small changes costs more than the sound itself. */
+  move(param, v, at, glide) {
+    const was = (this.sent ??= new Map()).get(param);
+    if (was !== undefined && Math.abs(v - was) < Math.max(Math.abs(was) * 0.012, 0.0004)) return;
+    this.sent.set(param, v);
+    param.setTargetAtTime(v, at, glide);
   }
 
   noise(kind) {
@@ -189,7 +197,7 @@ export class Soundscape {
    * s = { speed 0..1, gust 0..1, sea 0..1, town 0..1 }
    */
   set(s, at, glide = 0.12) {
-    const to = (param, v) => param.setTargetAtTime(v, at, glide);
+    const to = (param, v) => this.move(param, v, at, glide);
     to(this.wind.level, (0.04 + s.speed * 0.2) * (0.7 + s.gust * 0.6));
     to(this.wind.filter, 240 + s.speed * 620 + s.gust * 160);
     to(this.whistle.level, s.speed * s.speed * 0.045 * (0.4 + s.gust));

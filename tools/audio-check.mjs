@@ -1,19 +1,19 @@
 // Render the soundtrack exactly as the page does, save it, and report its loudness over the length of the film.
-//   node tools/audio-check.mjs [--nobuild] [--ride]      --ride: the sound of the scripted ride instead
+//   node tools/audio-check.mjs [--nobuild]
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { build } from 'vite';
 import { serve, launch, assertGPU, watchPage, bye } from './lib/browser.mjs';
 
-const out = path.resolve('.shots'), ride = process.argv.includes('--ride'), name = ride ? 'ride-soundtrack' : 'soundtrack';
+const out = path.resolve('.shots'), name = 'soundtrack';
 fs.mkdirSync(out, { recursive: true });
 if (!process.argv.includes('--nobuild')) await build({ logLevel: 'error' });
 const base = await serve(path.resolve('dist'));
 const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 320, height: 180 } });
 const errors = watchPage(page);
-await page.goto(`${base}/?hud=0&t=0&q=low${ride ? '&clip=ride' : ''}`);
+await page.goto(`${base}/?hud=0&t=0&q=low`);
 await assertGPU(page);
 await page.waitForFunction(() => window.__cr?.ready || window.__crError, null, { timeout: 180000 });
 const started = Date.now();
@@ -32,7 +32,7 @@ if (errors.length) await bye(1, errors.join('\n'));
 
 const whole = spawnSync('ffmpeg', ['-i', wav, '-af', 'ebur128=peak=true', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
 console.log(whole.slice(whole.lastIndexOf('Summary:')).trim());
-const step = ride ? 1 : 5, length = await page.evaluate(() => window.__cr.length);
+const step = 5, length = await page.evaluate(() => window.__cr.length);
 for (let t = 0; t < length; t += step) {
   const r = spawnSync('ffmpeg', ['-ss', String(t), '-t', String(step), '-i', wav, '-af', 'volumedetect', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
   const mean = r.match(/mean_volume: (\S+)/)?.[1], max = r.match(/max_volume: (\S+)/)?.[1];
