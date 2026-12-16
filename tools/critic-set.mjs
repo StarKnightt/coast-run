@@ -16,7 +16,7 @@ const base = await serve(path.resolve('dist'));
 const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
 const errors = watchPage(page);
-await page.goto(`${base}/?hud=0&q=high&t=0`);
+await page.goto(`${base}/?hud=0&q=film&t=0`);
 await assertGPU(page);
 await page.waitForFunction(() => window.__cr?.ready || window.__crError, null, { timeout: 180000 });
 

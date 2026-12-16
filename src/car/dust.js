@@ -63,7 +63,7 @@ fn look(wp: vec3f, q: vec2f, at: vec4f, kind: vec4f, time: f32, cam: vec3f, nz: 
     var c = mix(vec3f(0.23, 0.12, 0.035), vec3f(0.14, 0.15, 0.04), fract(kind.y * 13.0));
     if (fract(kind.y * 29.0) < 0.2) { c = vec3f(0.5, 0.05, 0.2); }
     c = c * (SUNCOL * sun * (0.35 + 0.5 * mu) + SKYAMB * day + lampLight(wp));
-    return vec4f(aerial(c, cam, wp), smoothstep(1.0, 0.8, age));
+    return vec4f(aerial(c, cam, wp), smoothstep(1.0, 0.8, age) * smoothstep(1.5, 5.0, length(wp - cam)));
   }
   let r = length(q);
   let n = textureSampleLevel(nz, sr, q * 0.11 + vec2f(kind.y * 7.3, kind.y * 3.1) + age * 0.03, 0.0);
@@ -122,25 +122,28 @@ export class Dust {
         if (this.born[slot] === n) continue;
         this.born[slot] = n;
         fresh = true;
-        this.birth(slot, st, n / st.rate, n, n >= 0 ? source(n / st.rate) : null);
+        this.birth(slot, st, n / st.rate, n, n >= 0 ? source(n / st.rate) : null, st.kind === 3 && n > 0 ? source((n - 1) / st.rate) : null);
       }
       base += st.count;
     }
     if (fresh) for (const a of [this.at, this.vel, this.kind]) a.needsUpdate = true;
   }
 
-  birth(slot, st, t, n, c) {
+  birth(slot, st, t, n, c, was) {
     const r = (k) => hash(n * 1.37 + k * 17.1 + st.side * 5.3 + st.kind * 91);
     if (!c) { this.kind.setXYZW(slot, 0, 0, 0, 1); return; }
     const v = Math.abs(c.v), side = st.side || (r(1) < 0.5 ? -1 : 1), f = [Math.cos(c.yaw), -Math.sin(c.yaw)], x = -1.35, z = side * 0.84;
     const px = c.x + f[0] * x - f[1] * z, pz = c.z + f[1] * x + f[0] * z, tunnel = smoothstep(TUNNEL.s0 - 5, TUNNEL.s0 + 5, c.s) * (1 - smoothstep(TUNNEL.s1 - 5, TUNNEL.s1 + 5, c.s)), town = smoothstep(AT.gate - 30, AT.gate, c.s);
     const go = c.v * 0.16;
     if (st.kind === 3) {
-      // the way it is really going, which in a slide is not where it points
-      const way = c.yaw + c.slip, dx = Math.cos(way), dz = -Math.sin(way), half = (v / st.rate) * 0.53;
+      // from where this wheel was a moment ago to where it is now, so the pieces join up whichever way the car is turning
+      if (!was) { this.kind.setXYZW(slot, 3, 0, 0, 1); return; }
+      const g = [Math.cos(was.yaw), -Math.sin(was.yaw)], ax = was.x + g[0] * x - g[1] * z, az = was.z + g[1] * x + g[0] * z, gone = Math.hypot(px - ax, pz - az);
+      if (gone < 0.02 || gone > 4) { this.kind.setXYZW(slot, 3, 0, 0, 1); return; }
+      const dx = (px - ax) / gone, dz = (pz - az) / gone, half = gone / 2;
       const bite = clamp(Math.abs(c.slip) * 4 - 0.5) * smoothstep(2, 6, v) + (c.locked ? 0.8 * smoothstep(2, 8, v) : 0) + clamp(c.brake - 0.85) * 2 * smoothstep(6, 16, v);
-      this.at.setXYZW(slot, px + dx * half, c.y + 0.045 + (n % 2) * 0.004, pz + dz * half, t);
-      this.vel.setXYZW(slot, dx, 0, dz, half * 1.04);
+      this.at.setXYZW(slot, (px + ax) / 2, (c.y + was.y) / 2 + 0.045, (pz + az) / 2, t);
+      this.vel.setXYZW(slot, dx, 0, dz, half + 0.012);
       this.kind.setXYZW(slot, 3, r(6), clamp(bite * 0.8, 0, 0.8) < 0.05 ? 0 : clamp(bite * 0.8, 0, 0.8), st.count / st.rate);
       return;
     }

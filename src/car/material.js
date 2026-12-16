@@ -149,7 +149,7 @@ fn carShade(wp: vec3f, lp: vec3f, nrm: vec3f, fx: vec4f, cam: vec3f, paint: vec3
   var diffuse = alb * (1.0 - metal);
   var out = diffuse * (direct + amb);
   // paint in the shade is still paint: pigment lit by the whole sky, not a dark mirror
-  if (kind == 0) { out = diffuse * (direct * 0.70 + amb * 2.3); }
+  if (kind == 0) { out = diffuse * (direct * 0.70 + amb * 1.75); }
   let R = reflect(-V, n);
   // the layer under the lacquer
   let Fb = F0 + (1.0 - F0) * pow(1.0 - VoH, 5.0);
@@ -157,10 +157,12 @@ fn carShade(wp: vec3f, lp: vec3f, nrm: vec3f, fx: vec4f, cam: vec3f, paint: vec3
   if (flake > 0.0) {
     // aluminium flake under the pigment: the red deepens away from the light and flares toward it
     let spark = textureSampleLevel(nz, sr, lp.xz * 23.0 + lp.y * 17.0, 0.0).a;
-    base += direct * paint * 0.5 * min(ggx(NoH, 0.42) * smithV(NoV, max(NoL, 0.001), 0.42), 4.0) * (0.8 + 0.5 * spark * close);
+    base += direct * paint * 0.32 * min(ggx(NoH, 0.42) * smithV(NoV, max(NoL, 0.001), 0.42), 4.0) * (0.8 + 0.5 * spark * close);
     base += paint * foggy(cube, cs, normalize(R + n * 1.5), lods) * 0.35 * ao * near;
     out *= mix(0.72, 1.0, pow(NoV, 0.6));
   }
+  // grained plastic scatters what little it returns
+  if (kind == 3) { base *= 0.22; }
   out += base;
   let occl = clamp(pow(NoV + ao, 1.4) - 1.0 + ao, 0.0, 1.0);
   let g = 1.0 - max(rough, 0.0);
@@ -172,7 +174,7 @@ fn carShade(wp: vec3f, lp: vec3f, nrm: vec3f, fx: vec4f, cam: vec3f, paint: vec3
     let peel = (textureSample(nz, sr, lp.xz * 5.3 + lp.y * 3.1).rg - 0.5) * 0.010 * close;
     let nc = normalize(n + vec3f(peel.x, 0.0, peel.y));
     let Rc = reflect(-V, nc);
-    let Fc = 0.05 + 0.95 * pow(1.0 - max(dot(nc, V), 0.0), 5.0);
+    let Fc = 0.065 + 0.935 * pow(1.0 - max(dot(nc, V), 0.0), 5.0);
     let hot = min(ggx(max(dot(nc, H), 0.0), 0.085) * smithV(NoV, max(NoL, 0.001), 0.085), 260.0) * (0.04 + 0.96 * pow(1.0 - VoH, 5.0));
     let sky = mirrored(cube, cs, wp, Rc, 0.7, p0, p1, p2, p3, p4, p5).rgb + lampMirror(wp, Rc);
     out = out * (1.0 - Fc * coat) + (sky * Fc * mix(0.35, 1.0, occl) * mix(0.25, 1.0, near) + direct * hot) * coat;

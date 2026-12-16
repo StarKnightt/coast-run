@@ -334,6 +334,8 @@ export function buildVegetation(deps, blocked) {
   cypresses.push(...sow(Math.round(60 * k), { box: coast, accept: (x, z) => verge(x, z, 3, 26), scale: [0.6, 1.1], limit: 1.2 }));
   [0, 1].forEach((i) => thickets[i].push(...sow(Math.round([4800, 3000][i] * k), { box: coast, accept: (x, z) => verge(x, z, 3, 170) && fbm2(x * 0.026 + i * 17, z * 0.026 + i * 5, 3) > 0.44, scale: [0.35, 1.3], sink: 0.3, limit: 1.9 })));
   const overPortal = ([x, , z]) => Math.min(Math.hypot(x - TUNNEL.x, z - TUNNEL.z), Math.hypot(x - TUNNEL.x - TUNNEL.dx * TUNNEL.length, z - TUNNEL.z - TUNNEL.dz * TUNNEL.length)) > 12;
+  // nothing tall between the opening shot and the sun
+  pines.splice(0, pines.length, ...pines.filter(([x, , z]) => !(x > 1120 && x < 1310 && z > 462)));
   for (const list of [bushes, pines, oaks[0], cypresses, ...thickets]) list.splice(0, list.length, ...list.filter(overPortal));
 
   const shrub = leafTexture(5, { count: 620, length: 8, width: 3.6, colors: [[62, 70, 40], [80, 84, 50], [104, 98, 62], [48, 58, 33]] });

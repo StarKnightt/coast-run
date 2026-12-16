@@ -294,7 +294,7 @@ function tunnel(blocks, rand) {
     const b = Math.min(T.length, a + STEP), p = W((a + b) / 2, 0, 0), m = blocks.at(p[0], p[2]);
     m.setWear(0.9, 6);
     const pt = (q, k) => { const [x, y] = arch[k], l = 1 + rough(q, k) / T.half; return W(q, x * l, y > T.wall ? T.wall + (y - T.wall) * l : y); };
-    for (let i = 0; i < arch.length - 1; i++) m.face([pt(b, i), pt(a, i), pt(a, i + 1), pt(b, i + 1)], tone([0.47, 0.44, 0.38], 0.92 + noise2(a * 0.2, i) * 0.14), MAT.lining);
+    for (let i = 0; i < arch.length - 1; i++) m.face([pt(b, i), pt(a, i), pt(a, i + 1), pt(b, i + 1)], tone([0.37, 0.345, 0.3], 0.92 + noise2(a * 0.2, i) * 0.14), MAT.lining);
     for (const side of [-1, 1]) {
       const x0 = side * (T.half - 0.75), x1 = side * (T.half + 0.3);
       m.face([W(a, x0, 0.2), W(b, x0, 0.2), W(b, x1, 0.2), W(a, x1, 0.2)], [0.36, 0.34, 0.3], MAT.dressed, [[0, 1, 0], [0, 1, 0], [0, 1, 0], [0, 1, 0]]);
