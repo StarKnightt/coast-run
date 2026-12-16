@@ -87,7 +87,7 @@ export class World {
     await breathe();
     this.probe = new Probe(r, this.scene, config.probe);
     this.car = await new Car().build(deps, this.probe);
-    this.traffic = await new Traffic().build(deps, this.probe);
+    this.traffic = await new Traffic().build(deps, this.probe, this.buildings);
     this.dust = new Dust(deps);
     this.scene.add(this.car.group, this.traffic.group, ...this.traffic.parked, this.dust.mesh);
     for (const m of [...this.car.casters, ...this.traffic.casters]) this.carShadow.add(m);

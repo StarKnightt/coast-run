@@ -117,7 +117,7 @@ export function filmWheels(t, now) {
   if (t < 0 || runAt(now, {}).clip !== runAt(t, row).clip) return null;
   roadAt(row.s, p);
   const u = row.u;
-  return { x: p.x - p.hz * u, y: p.y, z: p.z + p.hx * u, yaw: row.yaw, v: row.v, s: row.s, u, hw: p.hw, slip: row.slip, brake: row.brake, scrape: 0, locked: false };
+  return { x: p.x - p.hz * u, y: p.y + surface(row.s, u, p.bank), z: p.z + p.hx * u, yaw: row.yaw, v: row.v, s: row.s, u, hw: p.hw, slip: row.slip, brake: row.brake, scrape: 0, locked: false };
 }
 
 /** The film car at t, in the form everything that draws or hears it takes. */

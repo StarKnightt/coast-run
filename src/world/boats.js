@@ -1,7 +1,7 @@
 // Wooden fishing boats along the jetties, two on the move, and sails out on the evening sea.
 import * as THREE from 'three/webgpu';
 import { Mesher, MAT } from './mesher.js';
-import { rng } from '../core/math.js';
+import { rng, lerp } from '../core/math.js';
 import { JETTIES } from './town.js';
 
 const WHITE = [0.84, 0.82, 0.76];
@@ -61,13 +61,16 @@ function fishingBoat(rand, paint, stripe, L = 8.5) {
   const mast = L * 0.12, h = 4.2 + rand() * 2.6;
   m.rod([mast, 0.4, 0], [mast, h, 0], 0.13, WOOD, MAT.wood);
   m.rod([mast, 2.1, 0], [mast + L * 0.28, 2.5, 0], 0.09, WOOD, MAT.wood);
-  m.rod([mast, h, 0], [L * 0.52, 1.4, 0], 0.035, DARK, MAT.metal);
-  m.rod([mast, h, 0], [-L * 0.47, 1.2, 0], 0.035, DARK, MAT.metal);
-  m.box(mast, h - 0.35, 0.28, 0.02, 0.35, 0.5, [0.7, 0.1, 0.05], MAT.cloth);
+  // stays: thin, grey, and slack enough to hang
+  for (const [x1, y1] of [[L * 0.52, 1.4], [-L * 0.47, 1.2]]) {
+    const at = (f) => [lerp(mast, x1, f), lerp(h, y1, f) - Math.sin(f * Math.PI) * 0.12, 0];
+    for (let i = 0; i < 4; i++) m.rod(at(i / 4), at((i + 1) / 4), 0.016, [0.16, 0.15, 0.14], MAT.metal);
+  }
+  m.face([[mast, h - 0.05, 0.02], [mast, h - 0.34, 0.02], [mast - 0.1, h - 0.26, 0.5]], [0.5, 0.13, 0.08], MAT.cloth);
   // floats, a coil of net, crates
   for (let i = 0; i < 3; i++) {
     const bx = L * 0.08 - i * 0.7;
-    m.lathe(bx, L * 0.15, [[0.02, 0.45], [0.2, 0.65], [0.2, 0.8], [0.02, 1.0]], 8, [0.85, 0.28, 0.03], MAT.paint);
+    m.lathe(bx, L * 0.11, [[0.02, 0.46], [0.1, 0.5], [0.155, 0.6], [0.14, 0.7], [0.07, 0.78], [0.02, 0.8]], 12, [0.46, 0.17, 0.05], MAT.paint);
   }
   m.lathe(L * 0.27, 0, [[0.75, 0.55], [0.55, 0.85], [0.05, 1.0]], 10, [0.05, 0.22, 0.2], MAT.cloth);
   m.box(-L * 0.4, 0.62, 0, 0.7, 0.4, 0.9, WOOD, MAT.wood);

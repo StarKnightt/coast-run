@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 import { wgslFn, texture, texture3D, sampler, positionWorld, normalWorld, uv } from 'three/tsl';
 import { config } from '../config.js';
 import { U } from '../core/uniforms.js';
-import { smoothstep, lerp, fbm2 } from '../core/math.js';
+import { smoothstep, lerp, fbm2, hash } from '../core/math.js';
 import { skyLib, shadowLib, tunnelLib, lightInputs, LIGHT_PARAMS } from '../sky/lib.js';
 import { nearest, roadAt, AT, TUNNEL } from '../road/path.js';
 import { heightLib } from './heights.js';
@@ -29,7 +29,7 @@ const STRIP = 13;
 const fine = (s) => s < AT.gate - 14 && (s < TUNNEL.s0 - 1 || s > TUNNEL.s1 + 1);
 
 function gridGeometry() {
-  const xs = lines(ALONG, config.terrain), zs = lines(ACROSS, config.terrain), nx = xs.length - 1, nz = zs.length - 1;
+  const k = config.terrain * 0.68, xs = lines(ALONG, k), zs = lines(ACROSS, k), nx = xs.length - 1, nz = zs.length - 1;
   const pos = new Float32Array((nx + 1) * (nz + 1) * 3), info = new Float32Array((nx + 1) * (nz + 1) * 2), index = [];
   let o = 0, q = 0;
   for (const z of zs) for (const x of xs) {
@@ -49,7 +49,8 @@ function gridGeometry() {
     info[q++] = inland(x, z);
   }
   const row = nx + 1;
-  for (let j = 0; j < nz; j++) {
+  // from the sea inland: the hills stand behind one another, and the one in front should be drawn first
+  for (let j = nz - 1; j >= 0; j--) {
     for (let i = 0; i < nx; i++) {
       const a = j * row + i, b = a + 1, c = a + row, d = c + 1;
       // nothing to draw under deep water
@@ -70,19 +71,43 @@ function ground(pos, info, index) {
   return g;
 }
 
+/** Rock in slanting beds, each split into blocks of its own length, and each block standing out or set back (-0.5..0.5). */
+function ledges(s, y, side, thick, long) {
+  const bed = (y + s * 0.16 * side + (fbm2(s * 0.05, y * 0.05 + 4, 2) - 0.5) * 3) / thick, b = Math.floor(bed), own = hash(b * 7.7 + side);
+  const along = s / (long * (0.7 + own * 0.9)) + own * 13, c = Math.floor(along), f = along - c;
+  const here = hash(c * 3.1 + b * 17.3 + side * 5), next = hash((c + 1) * 3.1 + b * 17.3 + side * 5);
+  // a joint between two neighbours is a step, and a bed hangs a little over the one below it
+  return lerp(here, next, smoothstep(0.86, 1, f)) * 0.75 + own * 0.25 - 0.5 + (bed - b - 0.5) * 0.22;
+}
+
 /** The verge, the cut rock and the lip of the cliff within a dozen metres of the road: seen from close by, at speed. */
 function stripGeometry(side, s0, s1) {
-  const offs = side > 0 ? [0.45, 0.8, 1.0, 1.25, 1.6, 2.0, 2.5, 3.1, 3.9, 5, 6.4, 8, 10, STRIP] : [0.55, 0.95, 1.2, 1.5, 1.9, 2.4, 3.1, 4, 5.2, 7, 9.5, STRIP];
-  const pos = [], info = [], index = [], n = Math.ceil((s1 - s0) / (0.8 / config.terrain)), w = offs.length;
+  const edge = side > 0 ? [0.45, 0.8, 1.0] : [0.55, 0.95, 1.2], first = edge[edge.length - 1], more = Math.round(22 * Math.sqrt(config.terrain)), w = edge.length + more, FINE = 46;
+  const pos = [], info = [], index = [], n = Math.ceil((s1 - s0) / (0.52 / config.terrain));
   for (let i = 0; i <= n; i++) {
-    const r = roadAt(lerp(s0, s1, i / n), {});
-    for (const off of offs) {
-      const u = side * (r.hw + off), x = r.x - r.hz * u, z = r.z + r.hx * u, y = groundHeight(x, z);
-      // broken rock: knocked about most on the steep part, not at all where it meets the road or the wide grid
-      const loose = smoothstep(1.0, 2.2, off) * (1 - smoothstep(9, STRIP, off)), k = (fbm2(x * 0.42 + 3, z * 0.42 + y * 0.13, 3) - 0.5) * 2.4 * loose;
-      pos.push(x + r.hz * side * k * 0.55, y + k * 0.8 - (off === STRIP ? 0.25 : 0), z - r.hx * side * k * 0.55);
-      info.push(Math.max(wildness(x, z), smoothstep(0.9, 1.6, off)), inland(x, z));
+    const s = lerp(s0, s1, i / n), r = roadAt(s, {});
+    const at = (off) => { const u = side * (r.hw + off), x = r.x - r.hz * u, z = r.z + r.hx * u; return [off, groundHeight(x, z), x, z]; };
+    // the points are spread evenly along the slope, so a sheer face gets as many as a gentle one
+    const path = Array.from({ length: FINE + 1 }, (_, k) => at(first + (STRIP - first) * (k / FINE) ** 1.5)), run = [0];
+    for (let k = 1; k <= FINE; k++) run.push(run[k - 1] + Math.hypot(path[k][0] - path[k - 1][0], path[k][1] - path[k - 1][1]));
+    const row = edge.map(at);
+    for (let j = 1, k = 0; j <= more; j++) {
+      const want = (run[FINE] * j) / more;
+      while (k < FINE - 1 && run[k + 1] < want) k++;
+      row.push(at(lerp(path[k][0], path[k + 1][0], (want - run[k]) / Math.max(run[k + 1] - run[k], 1e-6))));
     }
+    row.forEach(([off, y, x, z], j) => {
+      const a = row[Math.max(0, j - 1)], b = row[Math.min(w - 1, j + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, out = -(b[1] - a[1]) / l, up = (b[0] - a[0]) / l;
+      // broken rock: knocked about most on the steep part, not at all where it meets the road or the wide grid
+      const loose = smoothstep(1.0, 2.0, off) * (1 - smoothstep(8.5, STRIP - 0.3, off)), sheer = smoothstep(0.9, 0.6, up);
+      let k = (fbm2(x * 0.42 + 3, z * 0.42 + y * 0.13, 3) - 0.5) * 1.7;
+      if (sheer > 0.01) k += sheer * (ledges(s, y, side, 1.5, 2.6) * 1.15 + ledges(s + 91, y + 7, side, 0.62, 1.15) * 0.42);
+      k *= loose;
+      // it never leans out over the kerb
+      const move = Math.max(off + out * k, Math.min(off, 1.05)) - off;
+      pos.push(x - r.hz * side * move, y + up * k - (j === w - 1 ? 0.25 : 0), z + r.hx * side * move);
+      info.push(Math.max(wildness(x, z), smoothstep(0.9, 1.6, off)), inland(x, z));
+    });
   }
   for (let i = 0; i < n; i++) for (let j = 0; j < w - 1; j++) {
     const a = i * w + j, b = a + 1, c = a + w, d = c + 1;
@@ -117,7 +142,13 @@ fn groundShade(wp: vec3f, nrm: vec3f, info: vec2f, cam: vec3f, hmap: texture_2d<
   let cover = smoothstep(0.2, 0.42, a.r * 0.5 + b.r * 0.34 + c.a * 0.24 + far1.r * 0.22 - 0.12);
   let straw = mix(vec3f(0.17, 0.128, 0.06), vec3f(0.115, 0.1, 0.043), b.g);
   let bush = mix(vec3f(0.02, 0.026, 0.01), vec3f(0.056, 0.058, 0.021), c.r * 0.7 + b.a * 0.4);
-  var ground = mix(straw, bush, cover * 0.95) * (0.7 + 0.5 * c.a);
+  // close to, what looked like a green cloth from afar is bleached grass, bare stony earth and only here and there a low green mat
+  let closeBy = 1.0 - smoothstep(26.0, 90.0, dist);
+  let stony = smoothstep(0.56, 0.66, c.g * 0.6 + b.a * 0.4);
+  var sward = mix(vec3f(0.188, 0.153, 0.098), vec3f(0.112, 0.093, 0.06), smoothstep(0.35, 0.65, c.r * 0.6 + b.r * 0.4));
+  sward = mix(sward, vec3f(0.062, 0.06, 0.036), smoothstep(0.5, 0.64, b.g * 0.55 + c.a * 0.45) * 0.8);
+  sward = mix(sward, vec3f(0.26, 0.225, 0.17) * (0.7 + 0.6 * c.b), stony * 0.8);
+  var ground = mix(mix(straw, bush, cover * 0.95) * (0.7 + 0.5 * c.a), sward * (0.72 + 0.5 * c.a), closeBy * wild);
   // ---- open hillside: never one green. Oak wood, broom, dry grass and bare earth lie in patches with ragged borders,
   // cut by old terrace walls and goat tracks, with the rock showing through where the soil has gone.
   let p1 = mix(textureSample(nz, sr, wp.xz * 0.0047 + vec2f(0.37, 0.11)), textureSample(nz, sr, sideUV * 0.0047 + vec2f(0.37, 0.11)), tall);
@@ -249,14 +280,14 @@ fn groundShade(wp: vec3f, nrm: vec3f, info: vec2f, cam: vec3f, hmap: texture_2d<
   let joint = smoothstep(0.42, 0.29, h0);
   var rock = mix(vec3f(0.07, 0.065, 0.058), vec3f(0.17, 0.15, 0.125), smoothstep(0.3, 0.6, h0));
   rock = mix(rock, vec3f(0.17, 0.12, 0.078), smoothstep(0.52, 0.7, k1.a * 0.6 + fr.g * 0.4) * 0.4);
-  rock *= (1.0 - joint * 0.45) * (0.8 + 0.4 * c.a) * tone * (1.0 - crack * 0.72);
+  rock *= (1.0 - joint * 0.45) * (0.8 + 0.4 * c.a) * tone * (1.0 - crack * 0.3);
   // laid down in beds that run straight and slanting across the whole face, some harder and paler than others
   let lie = tilt.y + (far1.r - 0.5) * 6.0;
   let beds = smoothstep(0.36, 0.6, textureSampleLevel(nz, sr, vec2f(lie * 0.034, 0.31), 2.5).r);
   rock *= mix(0.62, 1.3, mix(0.5, beds, smoothstep(0.35, 0.6, k1.b * 0.4 + a.r * 0.6)));
   // scrub hangs on wherever there is a ledge
   let hold = smoothstep(0.5, 0.6, k1.g * 0.3 + fr.r * 0.3 + (n.y + slope3.y * 6.0) * 0.4);
-  rock = mix(rock, bush * 1.3, hold * 0.85);
+  rock = mix(rock, mix(bush * 1.3, sward * 0.75, closeBy), hold * 0.85);
   rock = mix(rock, leafB, isBig);
   rock = mix(rock, leafS, isSmall * 0.8);
   var col = mix(ground, rock, steep);
@@ -285,7 +316,7 @@ fn groundShade(wp: vec3f, nrm: vec3f, info: vec2f, cam: vec3f, hmap: texture_2d<
   let bulge = clamp(dot(round1, round1), 0.0, 0.9);
   n = normalize(mix(n, normalize(nrm), clamp(isBig + isSmall, 0.0, 1.0)) * sqrt(1.0 - bulge) + round1 + (vec3f(c.r, c.a, fr.r) - 0.5) * 0.7 * (isBig + isSmall));
 
-  let sunlit = (1.0 - max(joint * 0.5, crack * 0.6) * steep) * sunHere;
+  let sunlit = (1.0 - max(joint * 0.4, crack * 0.22) * steep) * sunHere;
   let wrap = clamp((dot(n, SUN) + 0.12 * cover) / (1.0 + 0.12 * cover), 0.0, 1.0);
   let open = skyView(hmap, sr, wp, vec3f(0.0));
   let amb = mix(GNDAMB, SKYAMB, n.y * 0.5 + 0.5) * (0.2 + 0.8 * open) + vec3f(0.05, 0.03, 0.016) * (1.0 - open);

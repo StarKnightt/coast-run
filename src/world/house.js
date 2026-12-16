@@ -3,6 +3,7 @@
 import { Vector3 } from 'three/webgpu';
 import { MAT } from './mesher.js';
 import { rng } from '../core/math.js';
+import { offRoad } from '../road/path.js';
 import { BLOOMS, GREEN, pick, tone, leaves, pot, laundry } from './clutter.js';
 
 const GLASS = [0.03, 0.04, 0.05];
@@ -223,6 +224,65 @@ function awning(m, rand, x, y, w, out = 1.4) {
   }
 }
 
+const WARES = [
+  [[0.75, 0.42, 0.03], [0.7, 0.1, 0.03], [0.62, 0.55, 0.06], [0.2, 0.32, 0.06], [0.5, 0.06, 0.08]],
+  [[0.05, 0.16, 0.08], [0.35, 0.16, 0.04], [0.5, 0.42, 0.28], [0.12, 0.03, 0.03], [0.55, 0.5, 0.4]],
+  [[0.6, 0.52, 0.4], [0.1, 0.25, 0.42], [0.62, 0.12, 0.06], [0.7, 0.6, 0.3], [0.3, 0.2, 0.12]],
+];
+const TIMBER = [0.2, 0.115, 0.055];
+/** What fills a shop's arch: glazed doors, or a lit room with a counter and shelves of goods, and crates put out where there is room. */
+function shopFront(m, x, w) {
+  const p = new Vector3(x, 0, 0.95).applyMatrix4(m.matrix), r = rng(Math.abs(Math.floor(p.x * 971 + p.z * 1699)) + 1), room = offRoad(p.x, p.z), kind = (r() * 4) | 0;
+  const box = (a, y, z, bw, h, d, c, mat) => m.box(a, y, z, bw, h, d, c, mat);
+  if (kind === 3) {
+    // shut for the afternoon: two leaves with glass in the top of them, and a light over the door
+    const c = tone(pick(r, [[0.04, 0.12, 0.07], [0.22, 0.12, 0.055], [0.06, 0.13, 0.2], [0.34, 0.07, 0.04]]), 0.8 + r() * 0.5);
+    for (const s of [-1, 1]) {
+      m.slab(x + (s * w) / 4, 0.03, 0.08, w / 2 - 0.03, 2.1, 0.05, c, MAT.wood);
+      pane(m, x + (s * w) / 4, 0.85, 0.14, w / 2 - 0.26, 1.1);
+    }
+    pane(m, x, 2.17, 0.1, w, 0.42);
+    m.slab(x, 2.12, 0.08, w, 0.07, 0.08, c, MAT.wood);
+  } else {
+    // the back of the room, lighter where the lamp reaches it
+    for (const [y, h, k] of [[0, 0.9, 0.35], [0.9, 0.9, 0.8], [1.8, 0.8, 0.6]]) m.plate(x, y, 0.08, w, h, tone([0.4, 0.27, 0.15], k), MAT.dressed);
+    const goods = WARES[kind];
+    m.slab(x, 0, 0.08, w * 0.94, 0.86, 0.3, tone(TIMBER, 0.8 + r() * 0.6), MAT.wood);
+    for (const y of [0.87, 1.34, 1.76]) {
+      if (y > 1) m.slab(x, y - 0.04, 0.08, w * 0.94, 0.035, 0.18, TIMBER, MAT.wood);
+      for (let a = -w * 0.44; a < w * 0.44;) {
+        const bw = 0.07 + r() * 0.13, c = tone(pick(r, goods), 0.55 + r() * 0.6);
+        if (r() < 0.86) box(x + a + bw / 2, y, y > 1 ? 0.17 : 0.25, bw * 0.86, 0.1 + r() * (y > 1 ? 0.22 : 0.16), 0.1, c, MAT.dressed);
+        a += bw;
+      }
+    }
+    m.lathe(x + (r() - 0.5) * w * 0.3, 0.3, [[0.01, 2.2], [0.085, 2.25], [0.085, 2.33], [0.02, 2.4]], 8, [0.5, 0.36, 0.2], MAT.lamp);
+  }
+  // a board over it, and one hung out on an iron arm
+  const paint = pick(r, AWNINGS);
+  if (r() < 0.7) { m.slab(x, 2.66, 0.1, w * 1.02, 0.34, 0.05, paint, MAT.wood); m.slab(x, 2.7, 0.13, w * 0.94, 0.26, 0.03, tone(paint, 1.35), MAT.wood); }
+  if (r() < 0.5) {
+    const a = x + w * 0.62;
+    m.rod([a, 3.35, 0.02], [a, 3.35, 0.78], 0.025, IRON, MAT.metal);
+    box(a, 2.78, 0.46, 0.045, 0.5, 0.56, pick(r, AWNINGS), MAT.wood);
+    box(a, 2.85, 0.46, 0.055, 0.36, 0.42, [0.62, 0.56, 0.44], MAT.wood);
+  }
+  if (room < 0.5 || kind === 3 && r() < 0.6) return;
+  const z = 0.46, n = kind === 0 ? 4 : 2;
+  for (let i = 0; i < n; i++) {
+    const a = x - w * 0.55 + (w * 1.1 * (i + 0.5)) / n, h = kind === 0 ? 0.5 + (i % 2) * 0.1 : 0.02;
+    if (r() < 0.15) continue;
+    if (h > 0.1) box(a, 0, z, 0.46, h, 0.42, tone(TIMBER, 1.1), MAT.wood);
+    box(a, h, z, 0.5, 0.2, 0.44, tone(TIMBER, 1.7 + r() * 0.5), MAT.wood);
+    const c = pick(r, goodsFor(kind));
+    for (let k = 0; k < 12; k++) {
+      const gx = a - 0.18 + (k % 4) * 0.12 + r() * 0.03, gz = z - 0.12 + ((k / 4) | 0) * 0.12 + r() * 0.03, s = 0.06 + r() * 0.012, y = h + 0.17 + r() * 0.03;
+      m.lathe(gx, gz, [[0.004, y], [s * 0.8, y + s * 0.5], [s, y + s], [s * 0.75, y + s * 1.6], [0.004, y + s * 1.95]], 7, tone(c, 0.75 + r() * 0.4), MAT.dressed);
+    }
+  }
+}
+const goodsFor = (kind) => WARES[kind % 3 === 0 ? 0 : kind];
+
 /**
  * A house. x, y, z is the middle of its footprint at street level; the front faces +z before `rot`.
  * `bury` is how many floors the hill hides at the back, `sides` says which flanks can be seen ([left, right]).
@@ -304,7 +364,7 @@ export function house(m, shared, o) {
           } else if (shop) {
             // an arch or a wide shop front, dark inside
             m.slab(wx, 0, 0.02, pitch * 0.8, 2.85, 0.1, spec.frame, MAT.dressed);
-            m.plate(wx, 0, 0.08, pitch * 0.68, 2.6, [0.028, 0.022, 0.018], MAT.cloth);
+            shopFront(m, wx, pitch * 0.68);
             if (rand() < 0.7) awning(m, rand, wx, 3.15, pitch * 0.86);
           } else if (rand() < 0.75) window_(m, rand, wx, 0.95, { ...spec, w: Math.min(spec.w, pitch * 0.5), h: spec.h * 0.8 });
           m.pop();

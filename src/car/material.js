@@ -174,7 +174,7 @@ fn carShade(wp: vec3f, lp: vec3f, nrm: vec3f, fx: vec4f, cam: vec3f, paint: vec3
     let Rc = reflect(-V, nc);
     let Fc = 0.05 + 0.95 * pow(1.0 - max(dot(nc, V), 0.0), 5.0);
     let hot = min(ggx(max(dot(nc, H), 0.0), 0.085) * smithV(NoV, max(NoL, 0.001), 0.085), 260.0) * (0.04 + 0.96 * pow(1.0 - VoH, 5.0));
-    let sky = mirrored(cube, cs, wp, Rc, 0.7, p0, p1, p2, p3, p4, p5).rgb;
+    let sky = mirrored(cube, cs, wp, Rc, 0.7, p0, p1, p2, p3, p4, p5).rgb + lampMirror(wp, Rc);
     out = out * (1.0 - Fc * coat) + (sky * Fc * mix(0.35, 1.0, occl) * mix(0.25, 1.0, near) + direct * hot) * coat;
   }
   out += glow;
@@ -217,10 +217,10 @@ fn glassShade(wp: vec3f, lp: vec3f, nrm: vec3f, cam: vec3f,
   let H = normalize(V + SUN);
   let NoL = max(dot(n, SUN), 0.001);
   let hot = min(ggx(max(dot(n, H), 0.0), 0.07) * smithV(NoV, NoL, 0.07), 320.0) * NoL * sun * F;
-  let sky = mirrored(cube, cs, wp, reflect(-V, n), 0.6, p0, p1, p2, p3, p4, p5).rgb;
+  let sky = mirrored(cube, cs, wp, reflect(-V, n), 0.6, p0, p1, p2, p3, p4, p5).rgb + lampMirror(wp, reflect(-V, n));
   return vec4f(sky * F + SUNCOL * hot + vec3f(0.0012, 0.0016, 0.0015), 1.0 - through * (1.0 - F));
 }
-`, [skyLib, shadowLib, carLib]);
+`, [skyLib, shadowLib, tunnelLib, carLib]);
 
 /** The windows: what they mirror laid over the cabin behind them. */
 export function glassMaterial(deps, probe) {

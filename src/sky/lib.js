@@ -65,6 +65,7 @@ const TUN0 = vec3f(${f(TUNNEL.x)}, ${f(TUNNEL.y0)}, ${f(TUNNEL.z)});
 const TUNDIR = vec2f(${f(TUNNEL.dx)}, ${f(TUNNEL.dz)});
 const TUNLEN = ${f(TUNNEL.length)};
 const TUNDROP = ${f(TUNNEL.y1 - TUNNEL.y0)};
+const LAMPS = 8.0;
 // x metres along from the way in, y metres to the right of the middle, z metres over the road
 fn tunnelAt(wp: vec3f) -> vec3f {
   let r = wp.xz - TUN0.xz;
@@ -92,9 +93,20 @@ fn daylight(wp: vec3f) -> f32 {
 fn lampLight(wp: vec3f) -> vec3f {
   let t = tunnelAt(wp);
   if (t.x < -2.0 || t.x > TUNLEN + 2.0 || abs(t.y) > 6.5 || t.z < -2.0 || t.z > 8.5) { return vec3f(0.0); }
-  let c = (fract(t.x / 12.0) - 0.5) * 12.0;
+  let c = (fract(t.x / LAMPS) - 0.5) * LAMPS;
   let h = ${f(TUNNEL.crown - 0.5)} - t.z;
-  return vec3f(1.0, 0.6, 0.26) * 9.0 / (6.0 + c * c + h * h + t.y * t.y);
+  return vec3f(1.0, 0.62, 0.29) * 15.0 / (6.0 + c * c + h * h + t.y * t.y);
+}
+// the same lamps seen in something polished: where this mirrored ray meets the roof
+fn lampMirror(wp: vec3f, R: vec3f) -> vec3f {
+  let t = tunnelAt(wp);
+  if (t.x < 0.0 || t.x > TUNLEN || abs(t.y) > 6.0 || t.z < -1.0 || t.z > 6.0 || R.y < 0.03) { return vec3f(0.0); }
+  let k = (${f(TUNNEL.crown - 0.4)} - t.z) / R.y;
+  let a = t.x + dot(R.xz, TUNDIR) * k;
+  let b = t.y + dot(R.xz, vec2f(-TUNDIR.y, TUNDIR.x)) * k;
+  if (a < 0.0 || a > TUNLEN) { return vec3f(0.0); }
+  let c = abs((fract(a / LAMPS) - 0.5) * LAMPS);
+  return vec3f(1.0, 0.68, 0.34) * 15.0 * (1.0 - smoothstep(0.75, 1.25, c)) * (1.0 - smoothstep(0.16, 0.5, abs(b)));
 }
 `);
 

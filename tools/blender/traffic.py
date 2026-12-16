@@ -120,6 +120,10 @@ def van():
         for ax in (1.36, -1.22):
             P, F, N, M = lathe([[.355, .86], [.355, .5], [.05, .5]], 'plastic', 32, 40)
             parts.append(moved((P, F[:, ::-1], -N[:, ::-1], M) if (N * np.array([1, 0, 1]) * P[F]).sum() > 0 else (P, F, N, M), np.diag([1, s, 1]), (ax, 0, .31)))
+    # a sign painter's work on both flanks and the back
+    for s, M in ((1, [[-1, 0, 0], [0, 0, 1], [0, 1, 0]]), (-1, [[1, 0, 0], [0, 0, -1], [0, 1, 0]])):
+        parts.append(moved(text('FORNO DEL PORTO', .165, .0008, 'ink'), np.array(M), (-1.02, s * .8725, 1.40)))
+        parts.append(moved(text('PANE  FOCACCIA  DAL 1961', .075, .0008, 'ink'), np.array(M), (-1.02, s * .8725, 1.22)))
     # crates of lemons tied on the roof
     parts += [box(x, y, 1.985, .50, .34, .15, 'cloth', .008) for x in (.2, -.35, -.9) for y in (-.3, .12)]
     parts += [tube([(x, -.6, 1.93), (x, .6, 1.93)], .016, 'plastic', 6) for x in (.4, -.2, -.8)]

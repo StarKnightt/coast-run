@@ -7,7 +7,7 @@ import { config } from '../config.js';
 import { U } from '../core/uniforms.js';
 import { rng, fbm2, clamp } from '../core/math.js';
 import { skyLib, shadowLib, lightInputs, LIGHT_PARAMS } from '../sky/lib.js';
-import { offRoad, TUNNEL } from '../road/path.js';
+import { offRoad, roadAt, AT, TUNNEL } from '../road/path.js';
 import { groundHeight, inland, wildness, isBeach, shoreZ, QUAY } from './land.js';
 
 function leafTexture(seed, { count, length, width, colors, spread = 1 }) {
@@ -52,6 +52,30 @@ function leafTexture(seed, { count, length, width, colors, spread = 1 }) {
   t.anisotropy = 4;
   t.flipY = false;
   return t;
+}
+
+/** Dry grass: blades standing up from the foot of the card and bending over at the top. */
+function bladeTexture() {
+  const c = document.createElement('canvas'), r = rng(77);
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  for (let i = 0; i < 150; i++) {
+    const x = 128 + (r() - 0.5) * 150, h = 90 + r() * 150, lean = (x - 128) * 0.5 + (r() - 0.5) * 90, w = 1.6 + r() * 2.2, k = 0.6 + r() * 0.55;
+    g.fillStyle = `rgb(${[[178, 150, 92], [150, 128, 76], [196, 172, 116], [112, 110, 62]][(r() * 4) | 0].map((v) => (v * k) | 0).join(',')})`;
+    g.beginPath();
+    g.moveTo(x - w, 256);
+    g.quadraticCurveTo(x - w, 256 - h * 0.6, x + lean, 256 - h);
+    g.quadraticCurveTo(x + w, 256 - h * 0.6, x + w, 256);
+    g.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+function tuftGeometry() {
+  const r = rng(3), q = new THREE.Quaternion(), e = new THREE.Euler();
+  return mergeGeometries([0, 1, 2, 3].map((i) => { e.set((r() - 0.5) * 0.5, i * 0.8 + r() * 0.4, 0); q.setFromEuler(e); return card(2.0, 1.5, new THREE.Vector3((r() - 0.5) * 0.5, 0.66, (r() - 0.5) * 0.5), q, new THREE.Vector3(0, 1, 0), 0.85); }));
 }
 
 /** One palm frond lying along the card: slim leaflets with daylight between them, hanging from a pale rib. */
@@ -248,10 +272,15 @@ function instanced(geo, mat, places) {
 export function buildVegetation(deps, blocked) {
   const r = rng(404), k = config.plants;
   const steep = (x, z) => { const y = groundHeight(x, z); return Math.max(Math.abs(groundHeight(x + 2, z) - y), Math.abs(groundHeight(x, z + 2) - y)) / 2; };
-  const sow = (count, { box, accept, scale, sink = 0.15, limit = 0.9, cling = 0 }) => {
+  const sow = (count, { box, road, accept = () => true, scale, sink = 0.15, limit = 0.9, cling = 0 }) => {
     const out = [];
     for (let tries = 0; out.length < count && tries < count * 16; tries++) {
-      const x = box[0] + r() * (box[1] - box[0]), z = box[2] + r() * (box[3] - box[2]);
+      let x, z;
+      if (road) {
+        // beside the road: so many metres out from its edge, either side, thickest close by
+        const at = roadAt(r() * (AT.gate - 20), {}), u = (r() < 0.6 ? 1 : -1) * (at.hw + road[0] + r() ** 1.4 * (road[1] - road[0]));
+        x = at.x - at.hz * u; z = at.z + at.hx * u;
+      } else { x = box[0] + r() * (box[1] - box[0]); z = box[2] + r() * (box[3] - box[2]); }
       const d = inland(x, z);
       if ((d < 6 && !(x > 390 && offRoad(x, z) < 60)) || isBeach(x, z) || blocked(x, z) || offRoad(x, z) < scale[1] * 1.2 + 0.6 || !accept(x, z, d)) continue;
       // the drawn ground is coarser than the true one: stand on the lowest of it
@@ -296,7 +325,10 @@ export function buildVegetation(deps, blocked) {
   // the coast the road comes along: wind-bent pines over the drop, scrub on every ledge, thick along the verge
   const coast = [366, 1740, -60, 570], verge = (x, z, a, b) => { const o = offRoad(x, z); return o > a && o < b; };
   bushes.push(...sow(Math.round(13000 * k), { box: coast, accept: (x, z) => verge(x, z, 1.2, 60) && fbm2(x * 0.04, z * 0.04, 3) > 0.42, scale: [0.35, 1.7], sink: 0.2, limit: 2.6 }));
-  bushes.push(...sow(Math.round(5200 * k), { box: coast, accept: (x, z) => verge(x, z, 1.1, 8), scale: [0.22, 0.8], sink: 0.1, limit: 4 }));
+  bushes.push(...sow(Math.round(9000 * k), { road: [0.9, 16], accept: (x, z) => fbm2(x * 0.09, z * 0.09 + 7, 2) > 0.4, scale: [0.2, 0.95], sink: 0.1, limit: 4 }));
+  // hanging on the rock itself, wherever a ledge holds a handful of soil
+  bushes.push(...sow(Math.round(5200 * k), { road: [1.5, 15], scale: [0.22, 0.85], limit: 14, cling: 0.9 }));
+  const tufts = sow(Math.round(24000 * k), { road: [0.3, 14], accept: (x, z) => fbm2(x * 0.11 + 4, z * 0.11, 2) > 0.36, scale: [0.12, 0.42], sink: 0.05, limit: 2.2 });
   pines.push(...sow(Math.round(330 * k), { box: coast, accept: (x, z) => verge(x, z, 3.2, 85) && fbm2(x * 0.02 + 9, z * 0.02, 3) > 0.45, scale: [0.55, 1.2], limit: 1.7 }));
   oaks[0].push(...sow(Math.round(900 * k), { box: coast, accept: (x, z) => verge(x, z, 4, 120) && fbm2(x * 0.03 + 2, z * 0.03, 3) > 0.47, scale: [0.45, 1.5], limit: 1.4 }));
   cypresses.push(...sow(Math.round(60 * k), { box: coast, accept: (x, z) => verge(x, z, 3, 26), scale: [0.6, 1.1], limit: 1.2 }));
@@ -304,7 +336,7 @@ export function buildVegetation(deps, blocked) {
   const overPortal = ([x, , z]) => Math.min(Math.hypot(x - TUNNEL.x, z - TUNNEL.z), Math.hypot(x - TUNNEL.x - TUNNEL.dx * TUNNEL.length, z - TUNNEL.z - TUNNEL.dz * TUNNEL.length)) > 12;
   for (const list of [bushes, pines, oaks[0], cypresses, ...thickets]) list.splice(0, list.length, ...list.filter(overPortal));
 
-  const shrub = leafTexture(5, { count: 620, length: 8, width: 3.6, colors: [[74, 88, 38], [98, 106, 48], [122, 116, 60], [58, 72, 34]] });
+  const shrub = leafTexture(5, { count: 620, length: 8, width: 3.6, colors: [[62, 70, 40], [80, 84, 50], [104, 98, 62], [48, 58, 33]] });
   const olive = leafTexture(11, { count: 800, length: 7, width: 2.8, colors: [[84, 94, 58], [104, 110, 72], [62, 74, 40], [52, 64, 34]] });
   const needle = leafTexture(9, { count: 1100, length: 9, width: 1.5, colors: [[50, 72, 32], [68, 90, 38], [88, 98, 44]] });
   const dark = leafTexture(13, { count: 900, length: 7, width: 2.2, colors: [[34, 54, 28], [46, 66, 32], [58, 70, 34]] });
@@ -317,11 +349,12 @@ export function buildVegetation(deps, blocked) {
     ...planted(palmGeometry(41, 7.2, 0.5, false), fronds, palms[0]),
     ...planted(palmGeometry(43, 5.4, -0.25, true), fronds, palms[1]),
   ];
-  const broom = leafTexture(29, { count: 700, length: 7, width: 2.6, colors: [[132, 126, 46], [158, 142, 50], [104, 110, 44], [86, 96, 40]] });
+  const broom = leafTexture(29, { count: 700, length: 7, width: 2.6, colors: [[112, 106, 58], [130, 116, 62], [88, 92, 50], [72, 80, 42]] });
   const scrub = [
     ...planted(bushGeometry(), material(shrub, deps, 0.03), bushes, 120, 420),
+    ...planted(tuftGeometry(), material(bladeTexture(), deps, 0.12), tufts, 90, 150),
     ...[dark, shrub, broom].flatMap((leaves, i) => planted(thicketGeometry(), material(leaves, deps, 0.02), thickets[i], 240, 1100)),
   ];
-  console.log(`[plants] ${oaks.flat().length} oaks, ${pines.length} pines, ${cypresses.length} cypresses, ${palms.flat().length} palms, ${bushes.length} shrubs, ${thickets.flat().length} thickets`);
+  console.log(`[plants] ${oaks.flat().length} oaks, ${pines.length} pines, ${cypresses.length} cypresses, ${palms.flat().length} palms, ${bushes.length} shrubs, ${tufts.length} tufts, ${thickets.flat().length} thickets`);
   return { casters: trees, all: [...trees, ...scrub] };
 }

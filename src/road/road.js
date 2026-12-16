@@ -8,7 +8,7 @@ import { skyLib, shadowLib, tunnelLib, lightInputs, LIGHT_PARAMS } from '../sky/
 import { heightLib } from '../world/heights.js';
 import { MAT } from '../world/mesher.js';
 import { groundHeight } from '../world/land.js';
-import { tone, leaves, GREEN, BLOOMS, pick, pot, laundry, cafe } from '../world/clutter.js';
+import { tone, leaves, GREEN, BLOOMS, pick, pot, laundry, cafe, boulder } from '../world/clutter.js';
 import { roadAt, roadPoint, surface, offRoad, ROAD_LENGTH, AT, TUNNEL } from './path.js';
 
 const STONE = [0.46, 0.39, 0.29], IRON = [0.03, 0.03, 0.032], PAVE = [0.4, 0.33, 0.24];
@@ -77,7 +77,7 @@ fn roadShade(wp: vec3f, nrm: vec3f, q: vec2f, info: vec4f, cam: vec3f, hmap: tex
   // where the wheels run the stones are polished and dark with rubber; oil drips down the middle of each lane
   let lane = abs(abs(u) - hw * 0.5);
   let track = exp(-pow((lane - 0.78) / 0.3, 2.0));
-  col *= 1.0 - track * (0.2 + 0.16 * run.r) * mix(1.0, 0.6, town);
+  col *= 1.0 - track * (0.3 + 0.2 * run.r) * mix(1.0, 0.6, town);
   rough -= track * 0.09;
   col *= 1.0 - exp(-pow(lane / 0.26, 2.0)) * 0.12 * smoothstep(0.35, 0.65, run.a);
   // black lines laid by tyres going in too fast
@@ -126,19 +126,22 @@ fn roadShade(wp: vec3f, nrm: vec3f, q: vec2f, info: vec4f, cam: vec3f, hmap: tex
   // low light skates along it: every stone's top catches the sun, and toward the horizon the whole road shines
   let NoV = max(dot(n, V), 0.02);
   let H = normalize(V + SUN);
-  let r = clamp(rough, 0.2, 0.95);
+  // looked along, the stones hide each other's polished tops: rough asphalt never turns to foil
+  let r = clamp(rough + 0.22 * pow(1.0 - NoV, 6.0), 0.3, 0.95);
   let al = r * r;
   let NoH = max(dot(n, H), 0.0);
   let den = NoH * NoH * (al * al - 1.0) + 1.0;
   let D = al * al / (3.14159 * den * den);
-  let F = 0.04 + 0.96 * pow(1.0 - max(dot(V, H), 0.0), 5.0);
+  let F = 0.04 + (max(1.0 - r, 0.04) - 0.04) * pow(1.0 - max(dot(V, H), 0.0), 5.0);
   let k = al * 0.5;
   let NoL = max(dot(n, SUN), 0.0);
   let vis = 0.25 / ((NoV * (1.0 - k) + k) * (NoL * (1.0 - k) + k));
   let polish = (1.0 - dusty * 0.8) * (1.0 - weed);
-  out += SUNCOL * min(D * F * vis, 6.0) * NoL * shadow * polish;
+  // only the worn tops of the stones shine: a glitter close by, a dull bloom further off, less of it where rubber lies
+  let glint = mix(0.8, 0.25 + 1.6 * smoothstep(0.42, 0.72, e.r * 0.5 + d.r * 0.5), close) * (1.0 - track * 0.35) * (1.0 - inCut * 0.4);
+  out += SUNCOL * min(D * F * vis, 2.4) * glint * NoL * shadow * polish;
   let R = reflect(-V, normalize(mix(vec3f(0.0, 1.0, 0.0), n, 0.5)));
-  let Fs = (0.04 + 0.96 * pow(1.0 - NoV, 5.0)) / (1.0 + al * 7.0);
+  let Fs = (0.04 + (max(1.0 - r, 0.04) - 0.04) * pow(1.0 - NoV, 5.0)) / (1.0 + al * 3.5);
   let sky = skyWithClouds(normalize(vec3f(R.x, abs(R.y) + 0.03, R.z)), dome, ssky, 5.5).rgb;
   out += sky * Fs * open * day * under * polish * 0.8;
   out = aerial(out, cam, wp);
@@ -265,6 +268,14 @@ export function dressRoad(blocks, rand, detail) {
     block(m, s, s + 4.02, c + 1.05, c + 1.75, -0.6, h, tone(STONE, 0.48 + rand() * 0.26), MAT.stone);
     block(m, s, s + 4.02, c + 1.0, c + 1.8, h, h + 0.1, tone(STONE, 0.95 + rand() * 0.2), MAT.dressed);
   }
+  // ---------- what has come down off the face and been pushed aside
+  for (let s = 4; s < AT.gate - 26; s += 0.7 + rand() * 2.6) {
+    if (!open(s)) continue;
+    const side = rand() < 0.86 ? 1 : -1, r = roadAt(s), foot = side * (r.hw + 0.72 + rand() ** 2 * 1.9), p = P(s, foot), high = groundHeight(P(s, side * (r.hw + 4.5))[0], P(s, side * (r.hw + 4.5))[2]) - p[1];
+    if (side > 0 ? high < 2.2 : rand() < 0.5) continue;
+    const size = 0.1 + rand() ** 3 * (Math.abs(foot) > r.hw + 1.2 ? 0.75 : 0.28);
+    boulder(at(s, foot), rand, p[0], Math.max(p[1], groundHeight(p[0], p[2])) + size * 0.16, p[2], size);
+  }
   tunnel(blocks, rand);
   townRoad(blocks, rand, detail, at);
 }
@@ -283,14 +294,14 @@ function tunnel(blocks, rand) {
     const b = Math.min(T.length, a + STEP), p = W((a + b) / 2, 0, 0), m = blocks.at(p[0], p[2]);
     m.setWear(0.9, 6);
     const pt = (q, k) => { const [x, y] = arch[k], l = 1 + rough(q, k) / T.half; return W(q, x * l, y > T.wall ? T.wall + (y - T.wall) * l : y); };
-    for (let i = 0; i < arch.length - 1; i++) m.face([pt(b, i), pt(a, i), pt(a, i + 1), pt(b, i + 1)], tone([0.3, 0.27, 0.22], 0.75 + noise2(a * 0.2, i) * 0.4), MAT.rock);
+    for (let i = 0; i < arch.length - 1; i++) m.face([pt(b, i), pt(a, i), pt(a, i + 1), pt(b, i + 1)], tone([0.47, 0.44, 0.38], 0.92 + noise2(a * 0.2, i) * 0.14), MAT.lining);
     for (const side of [-1, 1]) {
       const x0 = side * (T.half - 0.75), x1 = side * (T.half + 0.3);
       m.face([W(a, x0, 0.2), W(b, x0, 0.2), W(b, x1, 0.2), W(a, x1, 0.2)], [0.36, 0.34, 0.3], MAT.dressed, [[0, 1, 0], [0, 1, 0], [0, 1, 0], [0, 1, 0]]);
       m.face([W(a, x0, -0.4), W(b, x0, -0.4), W(b, x0, 0.2), W(a, x0, 0.2)], Math.round(a / STEP) % 2 ? [0.6, 0.57, 0.5] : [0.04, 0.04, 0.04], MAT.paint);
     }
   }
-  for (let a = 6; a < T.length; a += 12) {
+  for (let a = 4; a < T.length; a += 8) {
     const p = W(a, 0, T.crown - 0.35), m = blocks.at(p[0], p[2]);
     m.push(p, Math.atan2(-T.dz, T.dx));
     m.box(0, 0, 0, 1.5, 0.12, 0.34, [0.7, 0.6, 0.4], MAT.lamp, { bottom: true });

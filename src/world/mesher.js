@@ -6,7 +6,7 @@ import { U } from '../core/uniforms.js';
 import { skyLib, shadowLib, tunnelLib, lightInputs, LIGHT_PARAMS } from '../sky/lib.js';
 import { heightLib } from './heights.js';
 
-export const MAT = { plaster: 0, tile: 1, glass: 2, wood: 3, paint: 4, stone: 5, metal: 6, cloth: 7, lamp: 8, leaf: 9, cobble: 10, net: 11, hull: 12, sail: 13, rock: 14, shutter: 15, dressed: 16 };
+export const MAT = { plaster: 0, tile: 1, glass: 2, wood: 3, paint: 4, stone: 5, metal: 6, cloth: 7, lamp: 8, leaf: 9, cobble: 10, net: 11, hull: 12, sail: 13, rock: 14, shutter: 15, dressed: 16, lining: 17 };
 
 const V = (a) => (a.isVector3 ? a : new THREE.Vector3(...a));
 const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), nn = new THREE.Vector3(), uu = new THREE.Vector3(), vv = new THREE.Vector3();
@@ -251,8 +251,8 @@ fn builtShade(wp: vec3f, nrm: vec3f, tint4: vec4f, uvv: vec2f, info: vec2f, cam:
     let damp = smoothstep(2.2, 0.0, uvv.y + (n2.r - 0.5) * 2.2);
     col *= mix(vec3f(1.0), vec3f(0.55, 0.54, 0.42), damp * (0.3 + 0.55 * age));
     // cracks
-    let crack = (1.0 - smoothstep(0.0, 0.035, n4.b)) * smoothstep(0.44, 0.58, n1.r);
-    col *= 1.0 - crack * (0.34 + 0.34 * age) * near;
+    let crack = (1.0 - smoothstep(0.0, 0.026, n4.b)) * smoothstep(0.54, 0.66, n1.r);
+    col *= 1.0 - crack * (0.12 + 0.3 * age) * near;
     n = normalize(n - (T * grain.x + B * grain.y) * (0.9 + peel * 2.0) * near);
     ao = 1.0 - exp(-top * 2.4) * 0.28;
   } else if (m == 1) {
@@ -301,46 +301,41 @@ fn builtShade(wp: vec3f, nrm: vec3f, tint4: vec4f, uvv: vec2f, info: vec2f, cam:
     col = mix(col, col * 1.35 + vec3f(0.02, 0.022, 0.02), smoothstep(0.35, 0.75, n3.r) * (0.25 + age * 0.45));
     col *= 0.88 + 0.22 * n1.r;
   } else if (m == 5) {
-    // coursed rubble: stones a hand or two long in uneven rows, bedded in mortar that has washed back behind their faces
-    let q = uvv + (vec2f(n2.r, n2.a) - 0.5) * 0.035 + (vec2f(leafN.r, leafN.a) - 0.5) * 0.012;
-    let tallest = 0.23;
-    let row0 = floor(q.y / tallest);
-    let lower = (row0 + 0.36 * (hash1(row0 * 7.31) - 0.5)) * tallest;
-    let upper = (row0 + 1.0 + 0.36 * (hash1(row0 * 7.31 + 7.31) - 0.5)) * tallest;
-    var row = row0;
-    var y0 = lower;
-    var y1 = upper;
-    if (q.y < lower) { row -= 1.0; y1 = lower; y0 = (row + 0.36 * (hash1(row * 7.31) - 0.5)) * tallest; }
-    if (q.y > upper) { row += 1.0; y0 = upper; y1 = (row + 1.0 + 0.36 * (hash1(row * 7.31 + 7.31) - 0.5)) * tallest; }
-    let wide = 0.30 + 0.16 * hash1(row * 3.17 + 0.5);
-    let x = q.x / wide + hash1(row * 5.9) * 9.0;
-    var id = floor(x);
-    var x0 = id + 0.55 * (hash1(id * 1.7 + row * 13.1) - 0.5);
-    var x1 = id + 1.0 + 0.55 * (hash1(id * 1.7 + 1.7 + row * 13.1) - 0.5);
-    if (x < x0) { id -= 1.0; x1 = x0; x0 = id + 0.55 * (hash1(id * 1.7 + row * 13.1) - 0.5); }
-    if (x > x1) { id += 1.0; x0 = x1; x1 = id + 1.0 + 0.55 * (hash1(id * 1.7 + 1.7 + row * 13.1) - 0.5); }
-    let toX = vec2f(x - x0, x1 - x) * wide;
-    let toY = vec2f(q.y - y0, y1 - q.y);
-    let gap = min(min(toX.x, toX.y), min(toY.x, toY.y));
+    // field stones fitted together as they came: no two the same height, no joint that runs on past its neighbour
+    let size = vec2f(0.37, 0.225);
+    let q = (uvv + (vec2f(n2.r, n2.a) - 0.5) * 0.028 + (vec2f(leafN.r, leafN.a) - 0.5) * 0.003) / size;
+    let cell = floor(q);
+    var d1 = 9.0;
+    var d2 = 9.0;
+    var id = vec2f(0.0);
+    var arm = vec2f(0.0);
+    for (var k = 0; k < 9; k++) {
+      let c = cell + vec2f(f32(k % 3) - 1.0, f32(k / 3) - 1.0);
+      let h = vec2f(hash1(c.x * 1.31 + c.y * 17.7), hash1(c.x * 23.1 + c.y * 3.37 + 5.0));
+      let o = c + 0.5 + (h - 0.5) * vec2f(0.62, 0.66) + vec2f(0.24 * (fract(c.y * 0.5) * 4.0 - 1.0), 0.0) - q;
+      // between a square and a circle: corners knocked off, sides still straight
+      let m1 = max(abs(o.x), abs(o.y)) * 0.72 + length(o) * 0.28;
+      if (m1 < d1) { d2 = d1; d1 = m1; id = c; arm = -o; } else if (m1 < d2) { d2 = m1; }
+    }
+    let gap = (d2 - d1) * 0.14;
     let seen = 1.0 - smoothstep(0.03, 0.11, max(foot.x, foot.y));
-    let soft = max(max(foot.x, foot.y) * 0.8, 0.005);
-    let joint = (1.0 - smoothstep(0.011 - soft * 0.5, 0.011 + soft, gap)) * seen;
-    let r = hash1(id * 12.9 + row * 78.2);
-    let r2 = hash1(id * 39.3 + row * 11.1);
-    var stoneCol = col * (0.62 + 0.62 * r) * mix(vec3f(1.1, 0.98, 0.84), vec3f(0.9, 0.98, 1.06), r2);
+    let soft = max(max(foot.x, foot.y) * 0.8, 0.006);
+    let joint = (1.0 - smoothstep(0.004 - soft * 0.5, 0.008 + soft, gap)) * seen;
+    let r = hash1(id.x * 12.9 + id.y * 78.2);
+    let r2 = hash1(id.x * 39.3 + id.y * 11.1);
+    var stoneCol = col * (0.74 + 0.46 * r) * mix(vec3f(1.05, 0.985, 0.9), vec3f(0.95, 0.985, 1.03), r2);
     stoneCol = mix(col * (0.8 + 0.2 * r), stoneCol, 0.35 + 0.65 * seen);
     stoneCol *= (0.66 + 0.62 * n2.r) * (0.82 + 0.36 * leafN.r);
-    // here and there a course has been patched with brick, and lime has run down over the face
-    stoneCol = mix(stoneCol, vec3f(0.3, 0.145, 0.085) * (0.7 + 0.6 * r), step(0.93, r2) * step(0.5, n1.r) * seen);
+    // lime has run down over the face
     stoneCol = mix(stoneCol, col * vec3f(1.15, 1.12, 1.05), smoothstep(0.6, 0.78, n3.r * 0.7 + n4.a * 0.3) * 0.45);
-    col = mix(stoneCol, vec3f(0.2, 0.165, 0.115) * (0.5 + 0.5 * n2.a), joint * 0.85);
-    col *= 1.0 - (1.0 - smoothstep(0.0, 0.05, gap)) * 0.2 * seen;
+    // earth and lime between them, a little darker than the faces and never a drawn line
+    col = mix(stoneCol, col * vec3f(0.74, 0.71, 0.65) * (0.72 + 0.5 * n2.a), joint * (0.4 + 0.5 * n4.g));
+    col *= 1.0 - (1.0 - smoothstep(0.0, 0.04, gap)) * 0.14 * seen;
     col = mix(col, col * vec3f(0.62, 0.68, 0.4), smoothstep(0.55, 0.75, n1.g) * 0.6);
-    ao = 1.0 - joint * 0.45;
+    ao = 1.0 - joint * 0.35;
     // each face leans a little and rounds off toward its joints
-    let edgeX = (smoothstep(0.045, 0.0, toX.y) - smoothstep(0.045, 0.0, toX.x)) * 0.75;
-    let edgeY = (smoothstep(0.04, 0.0, toY.y) - smoothstep(0.04, 0.0, toY.x)) * 0.75;
-    n = normalize(n + (T * (edgeX + (r - 0.5) * 0.28) + B * (edgeY + (r2 - 0.5) * 0.22)) * seen - (T * grain.x + B * grain.y) * 1.7 * near);
+    let edge = normalize(arm + vec2f(1e-4)) * smoothstep(0.045, 0.0, gap) * 0.7;
+    n = normalize(n + (T * (edge.x + (r - 0.5) * 0.34) + B * (edge.y + (r2 - 0.5) * 0.3)) * seen - (T * grain.x + B * grain.y) * 1.9 * near);
   } else if (m == 16) {
     // one dressed block: tooled flat, worn at the corners, weathered in patches
     col *= (0.74 + 0.42 * n2.r) * (0.84 + 0.3 * leafN.r) * (0.86 + 0.26 * n1.r);
@@ -353,6 +348,11 @@ fn builtShade(wp: vec3f, nrm: vec3f, tint4: vec4f, uvv: vec2f, info: vec2f, cam:
     col = mix(col, vec3f(0.3, 0.27, 0.22) * (0.6 + 0.6 * n2.a), smoothstep(0.55, 0.7, n1.r * 0.5 + n3.g * 0.5) * 0.6);
     col *= 1.0 - smoothstep(0.62, 0.74, n2.g) * 0.4;
     n = normalize(n - (T * grain.x + B * grain.y) * 3.2 * near);
+  } else if (m == 17) {
+    // sprayed concrete, limewashed long ago: pale, faintly stained, a bloom of damp low down
+    col *= (0.9 + 0.16 * n2.r) * (0.94 + 0.1 * leafN.r);
+    col = mix(col, col * vec3f(0.8, 0.78, 0.72), smoothstep(0.5, 0.75, n3.r) * 0.35);
+    n = normalize(n - (T * grain.x + B * grain.y) * 0.8 * near);
   } else if (m == 4) {
     // painted metal and hull paint, chipped and rust-run
     col *= 0.86 + 0.24 * n1.r;
@@ -367,7 +367,7 @@ fn builtShade(wp: vec3f, nrm: vec3f, tint4: vec4f, uvv: vec2f, info: vec2f, cam:
     col = mix(col, vec3f(0.23, 0.15, 0.085) * (0.6 + n2.r), smoothstep(0.6, 0.69, n2.g * 0.55 + n1.a * 0.45) * 0.9 * near);
     col = mix(col, vec3f(0.2, 0.075, 0.022), smoothstep(0.55, 0.74, n3.r) * 0.7);
     let strake = 1.0 - smoothstep(0.02, 0.13, fract(uvv.y * 5.4 + (n4.r - 0.5) * 0.18));
-    col *= 1.0 - strake * 0.42 * near;
+    col *= 1.0 - strake * 0.2 * near;
     let level = uvv.y + (n2.r - 0.5) * 0.2 + (n1.r - 0.5) * 0.08;
     col = mix(col, vec3f(0.52, 0.5, 0.41), smoothstep(0.17, 0.22, level) * (1.0 - smoothstep(0.24, 0.34, level)) * 0.65);
     col *= 1.0 - (1.0 - smoothstep(0.2, 0.3, level)) * 0.42;

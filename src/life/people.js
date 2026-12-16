@@ -12,8 +12,10 @@ import { offRoad } from '../road/path.js';
 // bones: 0 body, 1 2 legs, 3 4 arms, 5 head. skins: 0 skin, 1 shirt, 2 trousers, 3 hair, 4 shoes
 function personGeometry() {
   const pos = [], nrm = [], tag = [], index = [];
-  const tube = (rings, sides, bone, skin) => {
-    const first = pos.length / 3;
+  const tube = (list, sides, bone, skin) => {
+    const first = pos.length / 3, rings = [], breaks = new Set();
+    // where one thing ends and the next begins the ring is there twice, or the colours between them would show
+    list.forEach((ring, k) => { const last = list[k - 1]; if (last && (last[5] ?? skin) !== (ring[5] ?? skin)) { rings.push([...last.slice(0, 5), ring[5] ?? skin]); breaks.add(rings.length - 2); } rings.push(ring); });
     rings.forEach(([x, y, z, rx, rz, sk]) => {
       for (let i = 0; i < sides; i++) {
         const a = (i / sides) * 6.28319;
@@ -22,7 +24,7 @@ function personGeometry() {
         tag.push(bone, sk ?? skin);
       }
     });
-    for (let k = 0; k < rings.length - 1; k++) for (let i = 0; i < sides; i++) {
+    for (let k = 0; k < rings.length - 1; k++) if (!breaks.has(k)) for (let i = 0; i < sides; i++) {
       const j = (i + 1) % sides, a = first + k * sides + i, b = first + k * sides + j, c = a + sides, d = b + sides;
       index.push(a, c, b, b, c, d);
     }
@@ -34,8 +36,12 @@ function personGeometry() {
     tube([[0.02, 0.76, az * 1.08, 0.028, 0.03, 0], [0.02, 0.86, az * 1.07, 0.034, 0.036, 0], [0, 1.12, az * 1.06, 0.042, 0.042, 0], [0, 1.2, az * 1.04, 0.056, 0.056, 1], [0, 1.42, az * 0.95, 0.062, 0.058, 1], [0, 1.47, az * 0.8, 0.03, 0.04, 1]], 6, arm, 1);
   }
   tube([[0, 0.84, 0, 0.11, 0.165, 2], [0, 0.95, 0, 0.115, 0.17, 2], [0, 0.97, 0, 0.118, 0.172, 1], [0.01, 1.12, 0, 0.105, 0.15, 1], [0.015, 1.3, 0, 0.125, 0.185, 1], [0, 1.43, 0, 0.1, 0.17, 1], [0, 1.49, 0, 0.055, 0.065, 1]], 10, 0, 1);
-  tube([[0, 1.47, 0, 0.05, 0.05, 0], [0.01, 1.55, 0, 0.052, 0.05, 0], [0.025, 1.58, 0, 0.085, 0.062, 0], [0.02, 1.65, 0, 0.1, 0.078, 0], [0.005, 1.7, 0, 0.102, 0.083, 3], [-0.005, 1.76, 0, 0.085, 0.07, 3], [-0.005, 1.79, 0, 0.02, 0.02, 3]], 9, 5, 0);
-  tube([[-0.045, 1.54, 0, 0.055, 0.066, 3], [-0.03, 1.63, 0, 0.085, 0.084, 3], [-0.02, 1.72, 0, 0.09, 0.086, 3]], 8, 5, 3);
+  // the head: neck, chin, jaw, cheeks, brow and forehead, with a nose on the front of it, and hair over the top and back
+  tube([[0, 1.46, 0, 0.052, 0.052], [0.004, 1.535, 0, 0.05, 0.048], [0.034, 1.54, 0, 0.056, 0.04], [0.026, 1.565, 0, 0.074, 0.062], [0.016, 1.6, 0, 0.086, 0.073], [0.012, 1.63, 0, 0.09, 0.077], [0.008, 1.662, 0, 0.088, 0.078], [0.008, 1.69, 0, 0.093, 0.079], [0.002, 1.735, 0, 0.087, 0.075], [0, 1.77, 0, 0.055, 0.05]], 12, 5, 0);
+  const nose = pos.length / 3;
+  for (const [x, y, z] of [[0.098, 1.672, 0], [0.126, 1.617, 0], [0.094, 1.612, 0.017], [0.094, 1.612, -0.017]]) { pos.push(x, y, z); nrm.push(0.8, 0.1, z * 30); tag.push(5, 0); }
+  index.push(nose, nose + 2, nose + 1, nose, nose + 1, nose + 3, nose + 1, nose + 2, nose + 3);
+  tube([[-0.05, 1.545, 0, 0.05, 0.062], [-0.036, 1.6, 0, 0.074, 0.083], [-0.026, 1.67, 0, 0.088, 0.09], [-0.012, 1.722, 0, 0.1, 0.092], [-0.008, 1.765, 0, 0.086, 0.078], [-0.01, 1.795, 0, 0.05, 0.046], [-0.01, 1.803, 0, 0.004, 0.004]], 12, 5, 3);
   const g = new THREE.InstancedBufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
@@ -84,13 +90,38 @@ fn personTurn(n: vec3f, tag: vec2f, at: vec4f, gait: vec4f, look: vec4f) -> vec3
 `, [poseLib]);
 
 const shade = wgslFn(/* wgsl */`
-fn personShade(wp: vec3f, nrm: vec3f, tag: vec2f, shirt: vec4f, look: vec4f, cam: vec3f, ${LIGHT_PARAMS}) -> vec4f {
+fn personShade(wp: vec3f, nrm: vec3f, tag: vec2f, lp: vec3f, shirt: vec4f, look: vec4f, cam: vec3f, ${LIGHT_PARAMS}) -> vec4f {
   let k = i32(tag.y + 0.5);
+  let skin = mix(vec3f(0.46, 0.27, 0.18), vec3f(0.11, 0.06, 0.038), look.x);
   var col = shirt.rgb;
-  if (k == 0) { col = mix(vec3f(0.46, 0.27, 0.18), vec3f(0.11, 0.06, 0.038), look.x); }
-  if (k == 2) { col = mix(vec3f(0.03, 0.04, 0.075), vec3f(0.36, 0.31, 0.23), shirt.w); }
-  if (k == 3) { col = mix(vec3f(0.02, 0.013, 0.01), vec3f(0.22, 0.14, 0.07), look.y); }
-  if (k == 4) { col = vec3f(0.05, 0.04, 0.035); }
+  // what they put on this morning: long trousers, shorts, or a dress
+  let wear = fract(look.z * 5.17);
+  if (k == 1) {
+    if (fract(look.z * 13.7) < 0.2) { col = mix(col, vec3f(0.04, 0.06, 0.13), step(0.5, fract(lp.y * 15.0))); }
+    col *= 0.9 + 0.1 * sin(lp.y * 47.0 + lp.z * 31.0 + look.z * 60.0);
+  }
+  if (k == 2) {
+    col = mix(vec3f(0.035, 0.045, 0.08), vec3f(0.36, 0.31, 0.23), shirt.w);
+    if (wear > 0.72) { col = shirt.rgb * 0.92; }
+    if (wear > 0.42 && lp.y < mix(0.5, 0.4, wear)) { col = skin; }
+    col *= 0.9 + 0.1 * sin(lp.y * 39.0 - lp.z * 23.0);
+  }
+  if (k == 3) {
+    col = mix(vec3f(0.02, 0.013, 0.01), vec3f(0.22, 0.14, 0.07), look.y);
+    if (fract(look.z * 29.3) < 0.22 && lp.y > 1.69) { col = vec3f(0.42, 0.34, 0.2); }
+  }
+  if (k == 4) { col = mix(vec3f(0.05, 0.04, 0.035), vec3f(0.4, 0.37, 0.32), step(0.6, fract(look.z * 17.1))); }
+  if (k == 0) {
+    col = skin;
+    if (lp.y > 1.5 && lp.x > 0.03) {
+      // eyes under a brow, a mouth, the shade below the nose and chin
+      let eye = length(vec2f((abs(lp.z) - 0.031) / 0.017, (lp.y - 1.657) / 0.0085));
+      col *= 1.0 - 0.62 * smoothstep(1.25, 0.7, eye);
+      col *= 1.0 - 0.3 * smoothstep(0.016, 0.004, abs(lp.y - 1.672)) * smoothstep(0.052, 0.04, abs(lp.z)) * smoothstep(0.008, 0.016, abs(lp.z));
+      col = mix(col, skin * vec3f(0.72, 0.42, 0.42), smoothstep(0.008, 0.004, abs(lp.y - 1.589)) * smoothstep(0.03, 0.022, abs(lp.z)));
+      col *= 1.0 - 0.28 * smoothstep(1.56, 1.535, lp.y);
+    }
+  }
   let n = normalize(nrm);
   let shadow = sunAt(wp + n * 0.25, 1.2, smat, smap, sh, wmat, wmap, cmat, cmap);
   let amb = mix(GNDAMB * 1.05, SKYAMB, n.y * 0.5 + 0.5) * 0.62;
@@ -106,7 +137,7 @@ const beachLine = (x, d) => { const s = (shoreZ(x + 3) - shoreZ(x - 3)) / 6; ret
 export function buildPeople(deps, town) {
   const r = rng(515), list = [];
   // people are tiny figures in a big place: nobody stands close to where the car goes
-  const near = (o) => (o.spot ? [o.spot] : [0, 0.25, 0.5, 0.75, 1].map((f) => o.at(lerp(o.a, o.b, f)))).some(([x, y, z]) => offRoad(x, z) < (y > 3.5 && o.spot ? 4.5 : 7.5) && !(o.spot && o.high));
+  const near = (o) => (o.spot ? [o.spot] : [0, 0.25, 0.5, 0.75, 1].map((f) => o.at(lerp(o.a, o.b, f)))).some(([x, y, z]) => offRoad(x, z) < (o.spot ? (y > 3.5 ? 4 : 5) : 5.5) && !(o.spot && o.high));
   const add = (o) => { if (r() < config.people && !near(o)) list.push(o); };
 
   // strolling along the streets: a stretch of street to walk up and down
@@ -158,7 +189,7 @@ export function buildPeople(deps, town) {
   list.forEach((p, i) => {
     const c = SHIRTS[(r() * SHIRTS.length) | 0], v = 0.75 + r() * 0.4;
     shirt.set(p.bare && r() < 0.6 ? [0.36, 0.2, 0.13, r()] : [c[0] * v, c[1] * v, c[2] * v, r()], i * 4);
-    look.set([Math.pow(r(), 1.6), r() * r(), 0, p.size], i * 4);
+    look.set([Math.pow(r(), 1.6), r() * r(), (i * 0.61803) % 1, p.size], i * 4);
   });
   attr('aShirt', shirt);
   attr('aLook', look);
@@ -170,7 +201,7 @@ export function buildPeople(deps, town) {
   const wp = place({ p: attribute('position', 'vec3'), ...inst });
   m.positionNode = wp;
   m.fragmentNode = shade({
-    wp: varying(wp, 'vManP'), nrm: varying(turnTo({ n: attribute('normal', 'vec3'), ...inst }), 'vManN'), tag: varying(attribute('tag', 'vec2'), 'vManT'),
+    wp: varying(wp, 'vManP'), nrm: varying(turnTo({ n: attribute('normal', 'vec3'), ...inst }), 'vManN'), lp: varying(attribute('position', 'vec3'), 'vManL0'), tag: varying(attribute('tag', 'vec2'), 'vManT'),
     shirt: varying(attribute('aShirt', 'vec4'), 'vManS'), look: varying(attribute('aLook', 'vec4'), 'vManL'), cam: U.camPos, ...lightInputs(deps),
   });
   const mesh = new THREE.Mesh(g, m);
@@ -185,7 +216,8 @@ export function buildPeople(deps, town) {
     update(t, car) {
       for (let i = 0; i < n; i++) {
         const p = list[i], awe = 1 - smoothstep(p.reach * 0.75, p.reach, Math.hypot(car.x - p.here[0], car.z - p.here[2]));
-        let pos = p.spot, heading = p.face, stride = 0, walk = p.flat ? -1 : 0;
+        // standing, the weight is on one leg and an arm hangs forward
+        let pos = p.spot, heading = p.face, stride = p.phase, walk = p.flat ? -1 : 0.24;
         if (p.at) {
           // up and down the same stretch
           const gone = t * p.speed + p.phase * 4, len = Math.max(1, Math.abs(p.b - p.a));

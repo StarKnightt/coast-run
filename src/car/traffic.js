@@ -16,8 +16,29 @@ const SHAPE = {
   scooter: { wheels: [[0.5, 0], [-0.6, 0]], r: 0.215, long: 0.9, wide: 0.35 },
 };
 
+/** Which of these places have nothing standing on them: no wall, pot, crate or barrel between knee and shoulder within a metre. */
+function room(buildings, spots) {
+  const free = spots.map(() => true), R = 0.95;
+  for (const { geometry: g } of buildings) {
+    const s = g.boundingSphere || (g.computeBoundingSphere(), g.boundingSphere), near = spots.map((_, i) => i).filter((i) => free[i] && Math.hypot(spots[i][0] - s.center.x, spots[i][2] - s.center.z) < s.radius + 2);
+    if (!near.length) continue;
+    const p = g.attributes.position, ix = g.index;
+    for (let t = 0; t < ix.count; t += 3) {
+      const a = ix.getX(t), b = ix.getX(t + 1), c = ix.getX(t + 2);
+      const xa = p.getX(a), xb = p.getX(b), xc = p.getX(c), za = p.getZ(a), zb = p.getZ(b), zc = p.getZ(c), x0 = Math.min(xa, xb, xc), x1 = Math.max(xa, xb, xc), z0 = Math.min(za, zb, zc), z1 = Math.max(za, zb, zc);
+      for (const i of near) {
+        const [x, y, z] = spots[i];
+        if (!free[i] || x0 > x + R || x1 < x - R || z0 > z + R || z1 < z - R) continue;
+        const ya = p.getY(a), yb = p.getY(b), yc = p.getY(c);
+        if (Math.max(ya, yb, yc) > y + 0.16 && Math.min(ya, yb, yc) < y + 1.1) free[i] = false;
+      }
+    }
+  }
+  return free;
+}
+
 export class Traffic {
-  async build(deps, probe) {
+  async build(deps, probe, buildings) {
     const geo = await loadModel(file);
     this.group = new THREE.Group();
     this.list = CAST.map((c, i) => {
@@ -32,18 +53,21 @@ export class Traffic {
       return { ...c, shape, group, wheels, near, s: 150 + i * 190, u: 1.75, speed: c.v, matrix: group.matrix, pos: new THREE.Vector3(), gone: 0, knock: 0 };
     });
     this.casters = this.list.flatMap((v) => v.group.children.filter((m) => !m.material.transparent));
-    this.parked = this.park(geo, deps, probe);
+    this.parked = this.park(geo, deps, probe, buildings);
     return this;
   }
 
   /** Scooters left along the streets and the quay. */
-  park(geo, deps, probe) {
+  park(geo, deps, probe, buildings) {
     const r = rng(312), out = [], paints = [[0.36, 0.5, 0.46], [0.6, 0.57, 0.48], [0.5, 0.05, 0.03], [0.1, 0.16, 0.24]], places = paints.map(() => []);
     const spots = [];
     const put = (s, side, off) => { const q = roadAt(s, {}), u = side * (q.hw + off); spots.push([q.x - q.hz * u, q.y + 0.13, q.z + q.hx * u, Math.atan2(-q.hz, q.hx) + side * (1.1 + r() * 0.3)]); };
     for (const s of [1936, 1938.2, 1940]) put(s, 1, 1.5);
     for (const s of [1988, 2108, 2109.3, 2110.5, 2150, 2151.4, 2196, 2197.2, 2198.6]) put(s, 1, s < 2000 ? 1.4 : 1.6);
-    for (const [x, y, z, a] of spots) if (offRoad(x, z) > 1.1) places[(r() * 4) | 0].push(new THREE.Matrix4().makeRotationY(a).multiply(new THREE.Matrix4().makeRotationX(-0.16)).setPosition(x, y, z));
+    for (let s = AT.quay - 4; s < AT.quayEnd - 14; s += 9 + r() * 9) for (let i = 0, n = 2 + ((r() * 4) | 0), side = r() < 0.5 ? -1 : 1; i < n; i++) put(s + i * 1.15, side, 1.4);
+    for (let s = AT.gate + 12; s < AT.quay - 16; s += 7 + r() * 9) { const side = r() < 0.5 ? -1 : 1; for (let i = 0, n = 1 + ((r() * 3) | 0); i < n; i++) put(s + i * 1.2, side, 1.45); }
+    const free = room(buildings, spots);
+    for (const [x, y, z, a] of spots.filter((_, i) => free[i])) if (offRoad(x, z) > 1.1) places[(r() * 4) | 0].push(new THREE.Matrix4().makeRotationY(a).multiply(new THREE.Matrix4().makeRotationX(-0.16)).setPosition(x, y, z));
     places.forEach((list, i) => {
       if (!list.length) return;
       const mat = carMaterial(deps, probe, { paint: paints[i], near: uniform(0.25), grime: 1, lights: uniform(new THREE.Vector4(0.1, 0.05, 0, 0)) });
