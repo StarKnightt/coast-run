@@ -58,6 +58,28 @@ Frame times only count when no game is running on this PC. Check with `nvidia-sm
 | 13 | Thin car detail | door handle, bumper seam, brighter tips, white plate |
 | 14 | Harbour lamps are cubes on sticks | modelled lanterns |
 
+### Round 2: "light, sky and town could pass for a second; a very good racing game"
+
+| # | Severity | Fault | What was done |
+|---|---|---|---|
+| 1 | major | Paint turns to dark red chrome in shade | open |
+| 2 | major | Car side lumpy, door line and handle look drawn on, skirt floats | open |
+| 3 | major | Stone walls read as planks or brick: dark even joints | open |
+| 4 | major | Cliff a smooth slab with inked cracks | open |
+| 5 | major | Last 7 s held, no slide smoke, no lighthouse at the end, sail behind windscreen | open |
+| 6 | major | People: black bar across the eyes, driver a bare head | open |
+| 7 | major | Wheels: caliper smears, hub a tan disc, no tread, stance too high | open |
+| 8 | major | Passing van has a razor edge while blurred, blank side | open |
+| 9 | major | Road looks wet toward the sun | open |
+| 10 | major | Tunnel too dark for 1.5 s, no lamp streaks on the car | open |
+| 11 | major | Slopes by the road like felt, acid bushes | open |
+| 12 | major | Streets empty: black shop openings, no scooters, goods, walkers | open |
+| 13 | minor | Boats: orange cubes on posts | open |
+| 14 | minor | Dotted edges on posts and car outline | open |
+| 15 | minor | Plate lettering, white dot in the grille, flat fins | open |
+
+Leave alone: grade, hazy ridges, sun glow, 06-gate, house fronts, car in direct sun, tail lamps, glass, road blur.
+
 ## Log
 
 - World copied from sky-whale; whale, ride mode and near clouds removed. Road, walls, tunnel, second shadow map, town cleared.

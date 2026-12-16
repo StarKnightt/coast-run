@@ -370,10 +370,12 @@ export function buildTerrain(deps) {
   mat.fragmentNode = groundShade({ wp: positionWorld, nrm: normalWorld, info: uv(), cam: U.camPos, hmap: texture(deps.heights), nz, sr: sampler(nz), rk, rs: sampler(rk), ...lightInputs(deps) });
   const grid = new THREE.Mesh(gridGeometry(), mat);
   grid.frustumCulled = false;
+  // the dearest thing to shade, so it waits until whatever stands in front of it is there
+  grid.renderOrder = 2;
   const strips = [];
   for (const [a, b] of [[0, TUNNEL.s0 - 1], [TUNNEL.s1 + 1, AT.gate - 14]]) {
     const parts = Math.ceil((b - a) / 130);
-    for (let i = 0; i < parts; i++) for (const side of [-1, 1]) strips.push(new THREE.Mesh(stripGeometry(side, lerp(a, b, i / parts), lerp(a, b, (i + 1) / parts)), mat));
+    for (let i = 0; i < parts; i++) for (const side of [-1, 1]) { const m = new THREE.Mesh(stripGeometry(side, lerp(a, b, i / parts), lerp(a, b, (i + 1) / parts)), mat); m.renderOrder = 1; strips.push(m); }
   }
   return { grid, strips, caster: holed({ wp: positionWorld }) };
 }

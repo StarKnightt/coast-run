@@ -139,9 +139,11 @@ async function main() {
     async bench(from = 0, frames = 60, cam = null) {
       const pose = cam ? aim(cam) : null;
       const flight = [];
+      // time only ever runs forward: a jump back makes the sea play two seconds over again
+      let at = Math.max(0, from - 0.5);
       const run = async (n) => {
-        for (let i = 0; i < n; i++) {
-          renderFilm(from + (i % 60) / 60, { pose, sides: 2 });
+        for (let i = 0; i < n; i++, at += 1 / 60) {
+          renderFilm(at, { pose, sides: 2 });
           flight.push(gpuDone());
           if (flight.length > 2) await flight.shift();
         }

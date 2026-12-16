@@ -12,20 +12,20 @@ const TIERS = {
   low: {
     fftSize: 128, oceanRings: 200, oceanSegments: 224, terrain: 0.6, shadowSize: 2048, carShadow: 1024, probe: 64,
     cloudSize: [2048, 512], cloudSteps: 48, cloudTakes: 2, plants: 0.35, people: 0.5, birds: 0.5,
-    volScale: 4, airSteps: 12,
+    volScale: 4, airSteps: 12, aniso: 2,
     maxPixels: 1280 * 720, maxDpr: 1.5, msaa: 4,
   },
   high: {
     fftSize: 256, oceanRings: 360, oceanSegments: 420, terrain: 1, shadowSize: 4096, carShadow: 2048, probe: 128,
     cloudSize: [4096, 1024], cloudSteps: 80, cloudTakes: 4, plants: 1, people: 1, birds: 1,
-    volScale: 3, airSteps: 18,
+    volScale: 3, airSteps: 18, aniso: 4,
     maxPixels: 1920 * 1080, maxDpr: 2, msaa: 4,
   },
   // The film is drawn frame by frame, so it can afford what real time cannot.
   film: {
     fftSize: 512, oceanRings: 640, oceanSegments: 720, terrain: 1.3, shadowSize: 8192, carShadow: 4096, probe: 256,
     cloudSize: [8192, 2048], cloudSteps: 128, cloudTakes: 4, plants: 1, people: 1, birds: 1,
-    volScale: 2, airSteps: 36,
+    volScale: 2, airSteps: 36, aniso: 8,
     maxPixels: 3840 * 2160, maxDpr: 1, msaa: 4,
   },
 };

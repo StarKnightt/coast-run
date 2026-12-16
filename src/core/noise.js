@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu';
 import { wgslFn, screenCoordinate } from 'three/tsl';
 import { makePass, runPass, makeTarget } from './gpu.js';
 import { rng } from './math.js';
+import { config } from '../config.js';
 
 /** RGBA: r = billowy perlin-worley, g = worley detail, b = soft fbm, a = finer fbm. CPU: tiny and one-off. */
 export function makeNoise3D(size = 64) {
@@ -184,7 +185,7 @@ export function makeFoamTexture(renderer, size = 1024) {
 /** RGBA: r = fbm, g = ridged, b = cell borders (low on the lines), a = fine fbm. */
 // half floats: with 256 levels the slopes taken from it come out as contour lines
 export function makeNoise2D(renderer, size = 1024) {
-  const rt = makeTarget(size, size, { mips: true, wrap: THREE.RepeatWrapping, aniso: 8 });
+  const rt = makeTarget(size, size, { mips: true, wrap: THREE.RepeatWrapping, aniso: config.aniso });
   runPass(renderer, makePass(gen2D({ p: screenCoordinate.xy, size })), rt);
   renderer.setRenderTarget(null);
   return rt.texture;

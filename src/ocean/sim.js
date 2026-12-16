@@ -4,6 +4,7 @@ import * as THREE from 'three/webgpu';
 import { wgslFn, texture, uniform, screenCoordinate } from 'three/tsl';
 import { makePass, runPass, makeTarget } from '../core/gpu.js';
 import { makeSpectrumTexture, CASCADES } from './spectrum.js';
+import { config } from '../config.js';
 
 const evolve = wgslFn(/* wgsl */`
 fn evolve(p: vec2f, h0: texture_2d<f32>, t: f32, N: f32, L: vec3f) -> vec4f {
@@ -117,6 +118,7 @@ export class OceanSim {
     this.dt = uniform(1 / 60);
     this.reset = uniform(1);
     this.lastTime = null;
+    this.waiting = null;
 
     const data = { type: THREE.FloatType, filter: THREE.NearestFilter };
     const work = [makeTarget(3 * N, 2 * N, data), makeTarget(3 * N, 2 * N, data)];
@@ -132,6 +134,7 @@ export class OceanSim {
       }
     }
     const result = work[read].texture;
+    this.half = this.passes.length - 4;
 
     const surf = { mips: true, wrap: THREE.RepeatWrapping, aniso: 8 };
     this.disp = [];
@@ -157,9 +160,18 @@ export class OceanSim {
 
   step(time, dt, reset) {
     this.time.value = time;
+    this.run(0);
+    this.settle(dt, reset);
+    this.waiting = null;
+  }
+
+  run(first, end = this.passes.length) {
+    for (let i = first; i < end; i++) runPass(this.renderer, ...this.passes[i]);
+  }
+
+  settle(dt, reset) {
     this.dt.value = dt;
     this.reset.value = reset ? 1 : 0;
-    for (const [quad, target] of this.passes) runPass(this.renderer, quad, target);
     this.foamIndex = 1 - this.foamIndex;
     runPass(this.renderer, this.foamPasses[this.foamIndex], this.foamRT[this.foamIndex]);
     this.foamNode.value = this.foamRT[this.foamIndex].texture;
@@ -171,7 +183,10 @@ export class OceanSim {
     if (gap < -0.001 || gap > 0.25) {
       for (let i = 24; i >= 0; i--) this.step(time - i * 0.1, 0.1, i === 24);
     } else {
-      this.step(time, Math.max(0, gap), false);
+      // live, the sea takes two pictures over one step: nobody sees waves at half the rate, and it costs half
+      if (config.tier === 'film') this.step(time, Math.max(0, gap), false);
+      else if (this.waiting === null) { this.waiting = gap; this.time.value = time; this.run(0, this.half); }
+      else { this.run(this.half); this.settle(Math.max(0, gap + this.waiting), false); this.waiting = null; }
     }
     this.lastTime = time;
     this.renderer.setRenderTarget(null);
