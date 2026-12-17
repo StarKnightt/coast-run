@@ -112,11 +112,12 @@ Leave alone: light and sky, the town across the water, old plaster and roofs, st
 - Second road scan: a café umbrella in the square (s 1935), a mooring bollard (s 2255) and a lamp post (s 2373) reached into the lane: gone. Only pot leaves by the kerb are left at car height. Not seen in pictures yet.
 - Phones: three.js gives Android no comparison samplers, so every shadow shader failed there. Fixed in `src/sky/lib.js`.
   F:\sky-whale has the same fault and was not touched.
+- GO given 17 December 12:25. First render checked frame by frame: double exposure on the first frame of each cut (`src/film/record.js`),
+  the car's heading blended the long way round at nine moments (`src/car/run.js`, also on the live page), parked scooters flashing
+  past the lens (`src/car/traffic.js`). All fixed, whole film rendered again and checked.
+- Title on the start screen had lost its style: the CSS minifier folds `font-stretch` into `font` as a percentage, which browsers reject.
+- Stills, social image, preview strip, 71 MB copy of the film for the repo, README, Pages workflow, root `index.html`, DONE.md.
 
 ## Next step
 
-1. Everything is built and checked. `RENDER-READY.md` is written. **Waiting for `F:\coast-run\GO.txt`, looked for every 60 s.**
-2. After GO, with no game running: `node tools/record.mjs` -> `media/coast-run-film-x.mp4` (about 40 minutes; a cut-off run carries on
-   from the last finished 10 s). Check H.264 High, yuv420p, about 40 Mbps, AAC 48 kHz 256k, faststart.
-3. Then 4-5 stills in `media/stills/`, `media/og.png`, README in the style of F:\sky-whale\README.md, `.github/workflows/pages.yml`,
-   `node tools/publish-build.mjs` for the root `index.html`, DONE.md, commit locally, stop. Never push.
+Nothing. It is finished and committed locally, not pushed. `DONE.md` says how to publish it.

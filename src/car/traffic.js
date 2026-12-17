@@ -4,10 +4,11 @@ import * as THREE from 'three/webgpu';
 import { uniform } from 'three/tsl';
 import { rng, clamp } from '../core/math.js';
 import { roadAt, surface, offRoad, AT, ROAD_LENGTH } from '../road/path.js';
-import { stand } from './run.js';
+import { stand, CUTS, FILM_LENGTH } from './run.js';
 import { loadModel } from './car.js';
 import { carMaterial, contactMaterial } from './material.js';
 import { CAST } from './cast.js';
+import { cameraAt } from '../film/camera.js';
 import file from './traffic.glb?url';
 
 const SHAPE = {
@@ -67,6 +68,8 @@ export class Traffic {
     for (let s = AT.quay - 4; s < AT.quayEnd - 14; s += 9 + r() * 9) for (let i = 0, n = 2 + ((r() * 4) | 0), side = r() < 0.5 ? -1 : 1; i < n; i++) put(s + i * 1.15, side, 1.4);
     for (let s = AT.gate + 12; s < AT.quay - 16; s += 7 + r() * 9) { const side = r() < 0.5 ? -1 : 1; for (let i = 0, n = 1 + ((r() * 3) | 0); i < n; i++) put(s + i * 1.2, side, 1.45); }
     const free = room(buildings, spots);
+    // none where the film camera brushes past: that close, one is a flash in a single frame
+    for (let t = CUTS[CUTS.length - 1]; t < FILM_LENGTH; t += 1 / 30) { const { pos } = cameraAt(t); spots.forEach(([x, y, z], i) => { if (Math.hypot(x - pos.x, z - pos.z) < 2.2 && pos.y - y < 2.6) free[i] = false; }); }
     for (const [x, y, z, a] of spots.filter((_, i) => free[i])) if (offRoad(x, z) > 1.1) places[(r() * 4) | 0].push(new THREE.Matrix4().makeRotationY(a).multiply(new THREE.Matrix4().makeRotationX(-0.16)).setPosition(x, y, z));
     places.forEach((list, i) => {
       if (!list.length) return;

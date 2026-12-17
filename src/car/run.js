@@ -59,7 +59,9 @@ function drive(clip) {
     let wantSlip = clamp(latS * Math.abs(latS) * 0.00042, -0.12, 0.12) * smoothstep(8, 20, v);
     if (clip.end) { const q = clip.end - s; wantSlip += -0.62 * smoothstep(30, 15, q) * smoothstep(0.0, 9, q) + 0.06 * smoothstep(10, 0, q); }
     slip += (wantSlip - slip) * Math.min(1, STEP * (clip.end && s > clip.end - 32 ? 6 : 5));
-    yaw = heading - slip;
+    // kept counting past half a turn: blended across the jump from +180 to -180 degrees it would swing right round
+    const to = heading - slip;
+    yaw = yaw === null ? to : yaw + Math.atan2(Math.sin(to - yaw), Math.cos(to - yaw));
     const wantSteer = v < 0.4 ? steer : Math.atan(2.65 * r.k * 0.9 + Math.atan(du) * 0.04) - slip * 0.9;
     steer += (clamp(wantSteer, -0.55, 0.55) - steer) * Math.min(1, STEP * 10);
     // the body on its springs, and the road coming up through them

@@ -1,5 +1,7 @@
 # Ready to render: coast run
 
+> **Update, 17 December 2026:** you gave the go at 12:25 and the film is rendered. See [DONE.md](DONE.md). The text below is from before the render.
+
 **To start it:** create `F:\coast-run\GO.txt`.
 
 ```powershell

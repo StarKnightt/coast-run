@@ -3,6 +3,7 @@
 import * as THREE from 'three/webgpu';
 import { wgslFn, texture, sampler, uniform, screenCoordinate } from 'three/tsl';
 import { makePass, runPass, makeTarget } from '../core/gpu.js';
+import { takeAt } from './camera.js';
 
 const share = wgslFn(/* wgsl */`
 fn share(p: vec2f, res: vec2f, src: texture_2d<f32>, s: sampler, weight: f32) -> vec4f {
@@ -52,8 +53,10 @@ export function createRecorder({ renderer, post, camera, prevCamera, renderFilm 
     renderer.setRenderTarget(sum);
     renderer.setClearColor(0x000000, 0);
     renderer.clear();
+    // the shutter is open around t, but never across a cut: that frame would show both shots at once
+    const opens = takeAt(Math.max(0, t - shutter / 120)) === takeAt(t) ? -0.5 : 0;
     for (let k = 0; k < samples; k++) {
-      const at = Math.max(0, t + (((k + 0.5) / samples - 0.5) * shutter) / 60);
+      const at = Math.max(0, t + (((k + 0.5) / samples + opens) * shutter) / 60);
       // each instant still smears over its own share of the shutter, so there are no gaps between them
       renderFilm(at, { shutter: shutter / samples, output: frame });
       renderer.autoClear = false;
