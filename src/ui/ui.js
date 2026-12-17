@@ -50,7 +50,7 @@ export function createUI() {
       const gone = shown > 420 && !done;
       hint.classList.toggle('gone', gone);
       if (!gone) set(hint, done ? (touch ? 'the end of the road. tap reset to drive it again' : 'the end of the road. press R to drive it again')
-        : touch ? 'steer with your left thumb, pedals on the right' : 'W A S D or arrows to drive · shift for boost · space handbrake · C camera · R back on the road');
+        : touch ? 'steer with your left thumb, pedals on the right' : 'W A S D or arrows to drive · mouse to look · shift for boost · space handbrake · C camera · R back on the road');
     },
     bind(on) {
       const click = (id, fn) => $(id).addEventListener('click', (e) => { e.currentTarget.blur(); fn(); });

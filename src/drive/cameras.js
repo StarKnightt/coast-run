@@ -8,7 +8,14 @@ export const VIEWS = ['chase', 'bumper', 'drone'];
 const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
 export class DriveCamera {
-  constructor() { this.view = 0; this.ready = false; }
+  constructor() { this.view = 0; this.ready = false; this.yaw = 0; this.pitch = 0; this.idle = 9; }
+
+  /** Mouse look: swing round the car, and drift back behind it a moment after the mouse goes still. */
+  mouse(dx, dy) {
+    this.yaw = turn(0, this.yaw - dx * 0.0032);
+    this.pitch = clamp(this.pitch + dy * 0.0024, -0.12, 0.95);
+    this.idle = 0;
+  }
 
   next() { this.view = (this.view + 1) % VIEWS.length; this.ready = false; }
 
@@ -22,14 +29,19 @@ export class DriveCamera {
     this.lag += (clamp(car.acc, -13, 12) * 0.055 - this.lag) * k(3.2);
     this.rush += ((boost ? 1 : 0) * clamp(v / 15) - this.rush) * k(boost ? 3 : 2);
     this.lean += (clamp(car.lat * 0.07, -1.3, 1.3) - this.lean) * k(5);
+    this.idle += dt;
+    if (this.idle > 1.6) { this.yaw += turn(this.yaw, 0) * k(2.4); this.pitch += (0 - this.pitch) * k(2.4); }
     const c = Math.cos(this.a), s = Math.sin(this.a), wide = 11 * clamp(v / 80) + 8 * this.rush;
     const at = (ahead, up, right = 0) => new THREE.Vector3(car.pos.x + c * ahead - s * right, this.y + up, car.pos.z + s * ahead + c * right);
     let pose;
     if (VIEWS[this.view] === 'bumper') {
       const body = (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(car.body);
-      pose = { pos: body(2.3, 0.56, 0), look: body(12, 0.72, 0), fov: 62 + wide * 0.8, roll: -this.lean * 0.5 };
+      const yw = clamp(this.yaw, -2.2, 2.2);
+      pose = { pos: body(2.3, 0.56, 0), look: body(2.3 + 10 * Math.cos(yw), 0.72 - 6 * this.pitch, -10 * Math.sin(yw)), fov: 62 + wide * 0.8, roll: -this.lean * 0.5 };
     } else {
-      pose = { pos: at(-5.35 - this.lag - v * 0.008, 1.52), look: at(4.2, 0.86), fov: 50 + wide, roll: this.lean };
+      const back = 5.35 + this.lag + v * 0.008, ya = this.a + this.yaw, flat = Math.cos(this.pitch) * back;
+      const orbit = new THREE.Vector3(car.pos.x - Math.cos(ya) * flat, this.y + 1.52 + Math.sin(this.pitch) * back, car.pos.z - Math.sin(ya) * flat);
+      pose = { pos: orbit, look: at(4.2 * Math.max(0, Math.cos(this.yaw)), 0.86), fov: 50 + wide, roll: this.lean * Math.max(0, Math.cos(this.yaw)) };
       // stay between the walls
       const p = nearest(pose.pos.x, pose.pos.z);
       if (p) {
@@ -38,6 +50,9 @@ export class DriveCamera {
         pose.pos.x -= r.hz * u; pose.pos.z += r.hx * u;
         pose.pos.y = Math.max(pose.pos.y, r.y + 0.45);
       }
+      // pushed in by a wall while looking round: go up over the car, never into it
+      const near = Math.hypot(pose.pos.x - car.pos.x, pose.pos.z - car.pos.z);
+      if (near < 3.6) pose.pos.y = Math.max(pose.pos.y, car.pos.y + 1.4 + (3.6 - near) * 0.9);
       if (VIEWS[this.view] === 'drone') {
         const facing = Math.cos(car.h) * roadAt(car.s, {}).hx + Math.sin(car.h) * roadAt(car.s).hz;
         this.dir += (Math.sign(facing) - this.dir) * k(1.2);

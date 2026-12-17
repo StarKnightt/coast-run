@@ -54,6 +54,7 @@ export function runPlayer({ ui, canvas, camera, draw, renderFilm, world, fade })
   function watch() {
     audio();
     mode = 'film';
+    if (document.pointerLockElement) document.exitPointerLock();
     t = 0;
     opened = 0;
     playing = true;
@@ -123,6 +124,9 @@ export function runPlayer({ ui, canvas, camera, draw, renderFilm, world, fade })
 
   addEventListener('pointermove', () => { if (mode === 'film') wake(); });
   canvas.addEventListener('pointerup', () => mode === 'film' && toggle());
+  // click to lock the mouse while driving, then move it to look round the car; Esc lets go
+  canvas.addEventListener('pointerdown', (e) => { if (mode === 'drive' && e.pointerType === 'mouse' && document.pointerLockElement !== canvas) canvas.requestPointerLock?.()?.catch?.(() => {}); });
+  addEventListener('mousemove', (e) => { if (mode === 'drive' && document.pointerLockElement === canvas) eye.mouse(e.movementX, e.movementY); });
   addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'KeyM') mute();
